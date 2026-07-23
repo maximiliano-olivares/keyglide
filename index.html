@@ -1,0 +1,2840 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KeyGlide — the finger-aware waterfall</title>
+<script src="https://cdn.jsdelivr.net/npm/vexflow@4.2.2/build/cjs/vexflow.js" defer></script>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --bg2: #10141d;
+    --panel: #141926;
+    --panel2: #1a2030;
+    --border: #232b3d;
+    --text: #e6e9f0;
+    --muted: #8a93a8;
+    --accent: #7c8aff;
+    --accent-dim: #4a56b8;
+    --rh: #38bdf8;
+    --lh: #4ade80;
+    --danger: #f87171;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(180deg, var(--bg2), var(--bg));
+    flex-wrap: wrap;
+  }
+  .logo {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+  .logo .mark {
+    width: 26px; height: 26px;
+    border-radius: 7px;
+    background: linear-gradient(135deg, var(--accent), var(--rh));
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 13px;
+    color: #0b0e14;
+    align-self: center;
+  }
+  .logo h1 { font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
+  .logo .tag { font-size: 12.5px; color: var(--muted); }
+  .tabs {
+    display: flex;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 3px;
+    margin-left: auto;
+  }
+  .tabs button {
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 5px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all .15s;
+  }
+  .tabs button.active { background: var(--accent); color: #0b0e14; }
+  .tabs button:not(.active):hover { color: var(--text); }
+  .upload-wrap { position: relative; }
+  .upload-wrap input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+  .btn {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 7px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all .15s;
+    white-space: nowrap;
+  }
+  .btn:hover { background: var(--panel2); border-color: #32405c; }
+  .btn.primary { background: var(--accent); color: #0b0e14; border-color: var(--accent); }
+  .btn.primary:hover { background: #93a0ff; }
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg2);
+    flex-wrap: wrap;
+  }
+  .ctl-group { display: flex; align-items: center; gap: 8px; }
+  .sound-select {
+    height: 34px; padding: 0 30px 0 10px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--panel); color: var(--text);
+    font: inherit; font-size: 12px; font-weight: 650; cursor: pointer;
+  }
+  .sound-status { font-size: 10.5px; color: var(--muted); min-width: 0; }
+  .view-options[hidden] { display: none !important; }
+  .sep { width: 1px; height: 22px; background: var(--border); }
+  label.slider-label { font-size: 12px; color: var(--muted); font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  input[type=range] {
+    -webkit-appearance: none;
+    width: 120px;
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    outline: none;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    border: 2px solid var(--bg);
+  }
+  .toggle {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    cursor: pointer;
+    user-select: none;
+    padding: 5px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    transition: all .15s;
+  }
+  .toggle input {
+    position: absolute;
+    width: 1px; height: 1px;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .toggle:has(input:focus-visible) {
+    outline: 3px solid rgba(124,138,255,.65);
+    outline-offset: 2px;
+  }
+  .toggle .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border); transition: background .15s; }
+  .toggle.on { color: var(--text); border-color: var(--accent-dim); }
+  .toggle.on .dot { background: var(--accent); }
+  .legend { display: flex; gap: 12px; margin-left: auto; font-size: 12px; color: var(--muted); font-weight: 600; align-items: center; }
+  .legend .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+  .pos-ind { font-variant-numeric: tabular-nums; font-size: 12px; color: var(--muted); font-weight: 600; min-width: 74px; }
+  main { flex: 1; position: relative; overflow: hidden; }
+  #waterfallView { position: absolute; inset: 0; }
+  #waterfall { display: block; width: 100%; height: 100%; }
+  #scoreView {
+    position: absolute; inset: 0;
+    overflow: auto;
+    padding: 24px;
+    display: none;
+  }
+  .score-toolbar {
+    display: flex; align-items: center; gap: 14px;
+    max-width: 1080px; margin: 0 auto 16px;
+    flex-wrap: wrap;
+  }
+  .edit-actions { display: inline-flex; align-items: center; gap: 7px; }
+  .edit-actions[hidden] { display: none !important; }
+  .edit-mode-note { color: var(--accent); border-color: var(--accent-dim); }
+  .score-paper {
+    background: #f4f2ec;
+    border-radius: 12px;
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 18px 12px;
+    box-shadow: 0 12px 40px rgba(0,0,0,.45);
+  }
+  #scoreMsg { color: var(--muted); font-size: 14px; text-align: center; padding: 40px; }
+  footer {
+    padding: 8px 20px;
+    border-top: 1px solid var(--border);
+    font-size: 11.5px;
+    color: var(--muted);
+    background: var(--bg2);
+    display: flex;
+    justify-content: space-between;
+  }
+  #toast {
+    position: fixed;
+    bottom: 60px;
+    left: 50%;
+    transform: translate(-50%, 20px);
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 10px 18px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    opacity: 0;
+    pointer-events: none;
+    transition: all .3s;
+    box-shadow: 0 8px 30px rgba(0,0,0,.5);
+    z-index: 50;
+    max-width: 80vw;
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  #toast.error { border-color: var(--danger); }
+  .upload-wrap { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .upload-hint { font-size: 10px; color: var(--muted); letter-spacing: .02em; }
+  #dropOverlay {
+    position: fixed; inset: 0;
+    background: rgba(11,14,20,0.82);
+    backdrop-filter: blur(2px);
+    z-index: 90;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+  #dropOverlay.show { display: flex; }
+  #dropOverlay .drop-inner {
+    border: 2px dashed var(--accent);
+    border-radius: 18px;
+    padding: 56px 90px;
+    text-align: center;
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--text);
+    background: rgba(20,25,38,0.6);
+  }
+  #dropOverlay .drop-inner span { display: block; margin-top: 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .modal-backdrop {
+    position: fixed; inset: 0;
+    background: rgba(5,7,12,0.72);
+    z-index: 100;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .modal-backdrop.show { display: flex; }
+  .modal {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    max-width: 480px;
+    padding: 26px 28px 22px;
+    box-shadow: 0 24px 80px rgba(0,0,0,.6);
+  }
+  .modal h2 { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; margin-bottom: 10px; }
+  .modal p { font-size: 13.5px; line-height: 1.55; color: var(--muted); margin-bottom: 14px; }
+  .modal ol { margin: 0 0 18px 20px; font-size: 13.5px; line-height: 1.9; color: var(--text); }
+  .modal ol b { color: var(--accent); font-weight: 700; }
+  .modal .modal-actions { display: flex; justify-content: flex-end; }
+  .kg-system { margin: 0 0 14px; }        /* base inter-system gap; each block's
+                                             height already includes its labels */
+  .kg-system svg { display: block; }
+  .kg-label, .kg-hit { cursor: pointer; }
+  .kg-name { cursor: default; }
+  .kg-alt-finger {
+    cursor: pointer;
+    opacity: .42;
+    transition: opacity .15s, fill .15s;
+  }
+  .kg-alt-hit { cursor: pointer; }
+  .kg-alt-finger:hover, .kg-alt-finger:focus { opacity: 1; fill: #4b55d4; outline: none; }
+  #scoreView.editing .kg-finger { paint-order: stroke; stroke: rgba(124,138,255,.18); stroke-width: 8px; cursor: pointer; }
+  #scoreView.editing .kg-hit { cursor: pointer; }
+  #fingerPopover {
+    position: fixed; z-index: 120; display: none;
+    background: var(--panel2); border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px; box-shadow: 0 12px 40px rgba(0,0,0,.55);
+  }
+  #fingerPopover.show { display: block; }
+  #fingerPopover .fp-title { font-size: 11px; color: var(--muted); font-weight: 700; margin-bottom: 7px; }
+  #fingerPopover .fp-row { display: flex; gap: 5px; }
+  #fingerPopover .fp-row button {
+    width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--panel); color: var(--text); font: inherit; font-size: 14px;
+    font-weight: 700; cursor: pointer; position: relative;
+  }
+  #fingerPopover .fp-row button:hover { border-color: var(--accent); }
+  #fingerPopover .fp-row button.current { background: var(--accent); color: #0b0e14; border-color: var(--accent); }
+  #fingerPopover .fp-row button .sug {
+    position: absolute; top: 1px; right: 3px; font-size: 9px; color: var(--lh); font-weight: 800;
+  }
+  #fingerPopover .fp-hint { font-size: 10px; color: var(--muted); margin-top: 7px; }
+  button:focus-visible, input:focus-visible {
+    outline: 3px solid rgba(124,138,255,.65);
+    outline-offset: 2px;
+  }
+  .proof-btn { margin-left: 4px; }
+  .draft-note {
+    font-size: 11px; color: var(--muted); border: 1px solid var(--border);
+    background: var(--panel); border-radius: 999px; padding: 5px 9px;
+  }
+  #omrNotice { color: #fbbf24; display: none; }
+  .modal-status {
+    min-height: 40px; padding: 10px 12px; margin: 12px 0; border-radius: 9px;
+    background: var(--bg2); border: 1px solid var(--border); color: var(--muted);
+    font-size: 12.5px; line-height: 1.45;
+  }
+  .modal-status.good { color: var(--lh); border-color: rgba(74,222,128,.35); }
+  .modal-status.error { color: #fca5a5; border-color: rgba(248,113,113,.4); }
+  .evidence-panel {
+    position: fixed; z-index: 130; top: 0; right: 0; bottom: 0; width: min(430px, 94vw);
+    transform: translateX(102%); transition: transform .22s ease;
+    background: #101621; border-left: 1px solid var(--border); box-shadow: -20px 0 60px rgba(0,0,0,.5);
+    padding: 22px; overflow: auto;
+  }
+  .evidence-panel.open { transform: translateX(0); }
+  .evidence-head { display:flex; justify-content:space-between; align-items:center; gap:16px; margin-bottom:18px; }
+  .evidence-head h2 { font-size: 18px; }
+  .evidence-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:16px; }
+  .evidence-card { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:12px; }
+  .evidence-card b { display:block; font-size:20px; color:var(--accent); margin-top:4px; }
+  .evidence-card span, .evidence-copy, .event-list { color:var(--muted); font-size:12px; line-height:1.5; }
+  .evidence-copy { margin: 0 0 16px; }
+  .event-list { list-style:none; display:grid; gap:7px; }
+  .event-list li { display:flex; justify-content:space-between; gap:12px; border-bottom:1px solid var(--border); padding-bottom:6px; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration:.01ms !important; transition-duration:.01ms !important; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">
+    <span class="mark">KG</span>
+    <h1 id="productName">KeyGlide</h1>
+    <span class="tag" id="productTag">Your sheet music, taught note by note.</span>
+  </div>
+  <div class="upload-wrap">
+    <button class="btn" id="uploadBtn" title="MusicXML, MXL, or PDF">Upload score</button>
+    <span class="upload-hint">MusicXML, MXL, or PDF</span>
+    <input type="file" id="fileInput" accept=".musicxml,.xml,.mxl,.pdf" title="Upload a score — MusicXML, MXL, or PDF" aria-label="Choose a score file">
+  </div>
+  <div class="tabs" aria-label="KeyGlide views">
+    <button id="tabWaterfall" class="active" aria-pressed="true">Waterfall</button>
+    <button id="tabScore" aria-pressed="false">Score</button>
+    <button id="evidenceBtn" class="proof-btn" aria-haspopup="dialog">Evidence</button>
+  </div>
+</header>
+
+<div class="controls" id="waterfallControls">
+  <div class="ctl-group">
+    <button class="btn primary" id="playBtn">&#9654;&#xFE0E; Play</button>
+    <button class="btn" id="restartBtn">&#8634;&#xFE0E; Restart</button>
+    <span class="pos-ind" id="posInd">Bar 1 / 16</span>
+    <span class="pos-ind" id="rangeNote" style="display:none;color:var(--accent);min-width:0"></span>
+  </div>
+  <div class="sep"></div>
+  <label class="slider-label">Tempo
+    <input type="range" id="tempoSlider" min="50" max="150" value="100">
+    <span id="tempoVal" style="min-width:64px">100 bpm</span>
+  </label>
+  <div class="sep"></div>
+  <label class="slider-label" for="instrumentSelect">Sound
+    <select id="instrumentSelect" class="sound-select" aria-label="Playback sound">
+      <option value="grand">Grand Piano</option>
+      <option value="rhodes">Rhodes</option>
+      <option value="stage">Stage Grand</option>
+      <option value="synth">Synth Piano (offline)</option>
+    </select>
+    <span id="instrumentStatus" class="sound-status" aria-live="polite"></span>
+  </label>
+  <div class="sep"></div>
+  <div class="ctl-group view-options" id="waterfallOptions" aria-label="Waterfall overlays">
+    <label class="toggle on" id="tgNamesL"><input type="checkbox" id="tgNames" checked><span class="dot"></span>Note names</label>
+    <label class="toggle on" id="tgFingersL"><input type="checkbox" id="tgFingers" checked><span class="dot"></span>Fingerings</label>
+    <label class="toggle on" id="tgSpansL"><input type="checkbox" id="tgSpans" checked><span class="dot"></span>Hand spans</label>
+  </div>
+  <div class="ctl-group view-options" id="scoreOptions" aria-label="Score annotations" hidden>
+    <label class="toggle on" id="tgScoreNamesL"><input type="checkbox" id="tgScoreNames" checked><span class="dot"></span>Note names</label>
+    <label class="toggle on" id="tgScoreFingersL"><input type="checkbox" id="tgScoreFingers" checked><span class="dot"></span>Fingerings</label>
+    <label class="toggle on" id="tgScoreAlternativesL"><input type="checkbox" id="tgScoreAlternatives" checked><span class="dot"></span>Alternatives</label>
+  </div>
+  <div class="legend">
+    <span><span class="sw" style="background:var(--rh)"></span>Right hand</span>
+    <span><span class="sw" style="background:var(--lh)"></span>Left hand</span>
+  </div>
+</div>
+
+<main>
+  <div id="waterfallView"><canvas id="waterfall"></canvas></div>
+  <div id="scoreView">
+    <div class="score-toolbar">
+      <button class="btn" id="editFingeringsBtn" aria-pressed="false">&#9998;&#xFE0E; Edit fingerings</button>
+      <span class="edit-actions" id="editActions" hidden>
+        <button class="btn" id="resetEditsBtn">Reset</button>
+        <button class="btn" id="undoEditBtn" disabled>Undo</button>
+        <button class="btn primary" id="doneEditBtn">Done</button>
+      </span>
+      <span class="draft-note edit-mode-note" id="editModeNote" hidden>Click a primary digit to try the next suggested finger</span>
+      <span style="font-size:12px;color:var(--accent);font-weight:700" id="variantLabel">Primary fingering · 3 paths analyzed</span>
+      <span class="draft-note">Editable draft · globally optimized, not ground truth</span>
+      <span class="draft-note" id="omrNotice">PDF recognition · visually review notes before practicing</span>
+      <button class="btn" id="clearPinsBtn" style="display:none">Clear edits (0)</button>
+      <label class="slider-label">Label size
+        <input type="range" id="labelSize" min="7" max="15" value="10">
+        <span id="labelSizeVal">10px</span>
+      </label>
+      <span style="font-size:12px;color:var(--muted);font-weight:600" id="scoreTitle">Ode to Joy — L. van Beethoven (arr.)</span>
+    </div>
+    <div class="score-paper"><div id="scoreMsg" style="display:none"></div><div id="scoreOut"></div></div>
+  </div>
+</main>
+
+<footer>
+  <span>Prototype — Maximiliano Olivares &middot; 2026</span>
+  <span id="footerBrand">KeyGlide &middot; finger-aware waterfall demo</span>
+</footer>
+
+<div id="toast"></div>
+
+<div id="dropOverlay" aria-hidden="true">
+  <div class="drop-inner">Drop your score<span>MusicXML, MXL, or PDF</span></div>
+</div>
+
+<div id="pdfModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="pdfModalTitle">
+  <div class="modal">
+    <h2 id="pdfModalTitle">Convert PDF to a fingering draft</h2>
+    <p>A PDF contains page images, not playable notes. KeyGlide can send it to an optional
+       optical-music-recognition service, then load the returned MusicXML. Recognition is never
+       treated as perfect: visually review the score before practicing.</p>
+    <div id="pdfStatus" class="modal-status" role="status">Checking whether the local OMR service is available…</div>
+    <ol>
+      <li>Convert with the configured <b>Audiveris-compatible service</b></li>
+      <li>Review the recognized notation for missing or incorrect notes</li>
+      <li>Open the editable fingering draft</li>
+    </ol>
+    <div class="modal-actions">
+      <button class="btn" id="pdfModalOk">Close</button>
+      <button class="btn primary" id="pdfConvertBtn">Convert PDF (beta)</button>
+      <button class="btn primary" id="pdfReviewBtn" style="display:none">I reviewed the warning — open draft</button>
+    </div>
+  </div>
+</div>
+
+<aside id="evidencePanel" class="evidence-panel" role="dialog" aria-modal="false" aria-labelledby="evidenceTitle" aria-hidden="true" hidden>
+  <div class="evidence-head">
+    <div><div class="draft-note">PM / Evidence Lens</div><h2 id="evidenceTitle">What KeyGlide is proving</h2></div>
+    <button class="btn" id="evidenceClose" aria-label="Close Evidence Lens">Close</button>
+  </div>
+  <div class="evidence-grid">
+    <div class="evidence-card"><span>Current source</span><b id="evSource">Built-in demo</b></div>
+    <div class="evidence-card"><span>Fingering paths</span><b id="evVariants">3</b></div>
+    <div class="evidence-card"><span>User-pinned notes</span><b id="evPins">0</b></div>
+    <div class="evidence-card"><span>Score notes</span><b id="evNotes">0</b></div>
+  </div>
+  <p class="evidence-copy"><b>Decision contract:</b> KeyGlide returns an ergonomic draft, not the one correct fingering. Changing one finger becomes a hard constraint and the surrounding path is re-optimized. PDF recognition is a separate uncertainty and requires review.</p>
+  <p class="evidence-copy"><b>Primary validation:</b> fingering keep rate after practice. Guardrails: OMR correction burden, unplayable passages, and time to first guided play.</p>
+  <h3 style="font-size:13px;margin-bottom:10px">Local session events</h3>
+  <ul id="evEvents" class="event-list"><li><span>No events yet</span><span>LOCAL ONLY</span></li></ul>
+</aside>
+
+<div id="fingerPopover" role="dialog" aria-label="Choose fingering">
+  <div class="fp-title"></div>
+  <div class="fp-row"></div>
+  <div class="fp-hint">&#9679; = suggested by the engine &middot; your pick is pinned</div>
+</div>
+
+<script>
+'use strict';
+/* =========================================================================
+   KeyGlide — single-file prototype
+   Sections: demo piece · fingering engine · transport/audio · waterfall
+             canvas · VexFlow score view · score upload · UI wiring
+   ========================================================================= */
+
+/* ----------------------------- Branding --------------------------------- */
+// Rename-ready: change these two lines and the whole app follows.
+const PRODUCT_NAME = 'KeyGlide';
+const PRODUCT_TAGLINE = 'Your sheet music, taught note by note.';
+
+/* ------------------------------ Demo piece ------------------------------ */
+/* Ode to Joy (Beethoven, Symphony No. 9), C major, 4/4, 16 bars.
+   RH = melody, LH = broken chords. midi: C4 = 60. */
+const DEMO_PIECE = (() => {
+  const ev = [];
+  const R = (startBeat, durationBeats, midi) => ev.push({ startBeat, durationBeats, midi, hand: 'R' });
+  const L = (startBeat, durationBeats, midi) => ev.push({ startBeat, durationBeats, midi, hand: 'L' });
+  const E4 = 64, F4 = 65, G4 = 67, D4 = 62, C4 = 60, G3 = 55;
+  const C3 = 48, E3 = 52, G3l = 55, G2 = 43, B2 = 47, D3 = 50;
+
+  // --- Right hand melody ---
+  const q = 1, e8 = 0.5, h = 2, dq = 1.5;
+  const bar = n => (n - 1) * 4;
+  // Phrase A (bars 1–4)
+  [[E4],[E4],[F4],[G4]].forEach((m,i)=>R(bar(1)+i, q, m[0]));
+  [[G4],[F4],[E4],[D4]].forEach((m,i)=>R(bar(2)+i, q, m[0]));
+  [[C4],[C4],[D4],[E4]].forEach((m,i)=>R(bar(3)+i, q, m[0]));
+  R(bar(4), dq, E4); R(bar(4)+1.5, e8, D4); R(bar(4)+2, h, D4);
+  // Phrase A' (bars 5–8)
+  [[E4],[E4],[F4],[G4]].forEach((m,i)=>R(bar(5)+i, q, m[0]));
+  [[G4],[F4],[E4],[D4]].forEach((m,i)=>R(bar(6)+i, q, m[0]));
+  [[C4],[C4],[D4],[E4]].forEach((m,i)=>R(bar(7)+i, q, m[0]));
+  R(bar(8), dq, D4); R(bar(8)+1.5, e8, C4); R(bar(8)+2, h, C4);
+  // Phrase B (bars 9–12)
+  [[D4],[D4],[E4],[C4]].forEach((m,i)=>R(bar(9)+i, q, m[0]));
+  R(bar(10), q, D4); R(bar(10)+1, e8, E4); R(bar(10)+1.5, e8, F4); R(bar(10)+2, q, E4); R(bar(10)+3, q, C4);
+  R(bar(11), q, D4); R(bar(11)+1, e8, E4); R(bar(11)+1.5, e8, F4); R(bar(11)+2, q, E4); R(bar(11)+3, q, D4);
+  R(bar(12), q, C4); R(bar(12)+1, q, D4); R(bar(12)+2, h, G3);
+  // Phrase A'' (bars 13–16)
+  [[E4],[E4],[F4],[G4]].forEach((m,i)=>R(bar(13)+i, q, m[0]));
+  [[G4],[F4],[E4],[D4]].forEach((m,i)=>R(bar(14)+i, q, m[0]));
+  [[C4],[C4],[D4],[E4]].forEach((m,i)=>R(bar(15)+i, q, m[0]));
+  R(bar(16), dq, D4); R(bar(16)+1.5, e8, C4); R(bar(16)+2, h, C4);
+
+  // --- Left hand: broken chords (root, 5th, 3rd, 5th) around C3 ---
+  const Cq  = [C3, G3l, E3, G3l];   // C major
+  const Gq  = [G2, D3, B2, D3];     // G major
+  const Ch  = [C3, G3l];            // C, half-bar
+  const Gh  = [G2, D3];             // G, half-bar
+  const put = (b, arr) => arr.forEach((m,i)=>L(b+i, 1, m));
+  put(bar(1), Cq);  put(bar(2), Gq);  put(bar(3), Cq);
+  put(bar(4), Ch);  put(bar(4)+2, Gh);
+  put(bar(5), Cq);  put(bar(6), Gq);  put(bar(7), Cq);
+  put(bar(8), Gh);  put(bar(8)+2, Ch);
+  put(bar(9), Gh);  put(bar(9)+2, Ch);
+  put(bar(10), Gh); put(bar(10)+2, Ch);
+  put(bar(11), Gq);
+  put(bar(12), Ch); put(bar(12)+2, Gh);
+  put(bar(13), Cq); put(bar(14), Gq); put(bar(15), Cq);
+  put(bar(16), Gh);
+  // Final block chord (C major, half note)
+  L(bar(16)+2, 2, C3); L(bar(16)+2, 2, E3); L(bar(16)+2, 2, G3l);
+
+  return ev.sort((a,b)=>a.startBeat-b.startBeat || a.midi-b.midi);
+})();
+
+/* --------------------------- Fingering engine --------------------------- */
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function() {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * OLD greedy engine (kept for A/B comparison behind USE_GREEDY_ENGINE and
+ * for the load-time self-test comparison). Assigns event.finger and returns
+ * a point-sampled span timeline { R:[{beat,low,high}], L:[...] }.
+ */
+function assignFingeringsGreedy(events, seed = 1) {
+  const rnd = mulberry32((seed * 9301 + 49297) >>> 0);
+  const spanOf = {};
+  // semitone offsets from thumb for fingers 1..5 in a 5-finger position
+  const OFF = [0, 2, 4, 5, 7];
+
+  for (const hand of ['R', 'L']) {
+    const sign = hand === 'R' ? 1 : -1;
+    const timeline = [];
+    const evs = events
+      .filter(e => e.hand === hand)
+      .sort((a,b)=>a.startBeat-b.startBeat || a.midi-b.midi);
+    // group simultaneous notes into moments
+    const moments = [];
+    for (const e of evs) {
+      const m = moments[moments.length-1];
+      if (m && Math.abs(m.beat - e.startBeat) < 1e-6) m.notes.push(e);
+      else moments.push({ beat: e.startBeat, notes: [e] });
+    }
+
+    let pos = null, prevPitch = null, prevFinger = null;
+
+    const pushSpan = beat => {
+      if (pos == null) return;
+      const low  = hand === 'R' ? pos : pos - 7;
+      const high = hand === 'R' ? pos + 7 : pos;
+      timeline.push({ beat, low, high });
+    };
+
+    for (const m of moments) {
+      if (m.notes.length > 1) {
+        const ns = m.notes.slice().sort((a,b) => hand === 'R' ? a.midi-b.midi : b.midi-a.midi);
+        const map = { 2: [1,5], 3: [1,3,5], 4: [1,2,3,5], 5: [1,2,3,4,5] };
+        const fs = map[Math.min(ns.length,5)] || [1,3,5];
+        ns.forEach((n,i) => n.finger = fs[Math.min(i, fs.length-1)]);
+        pos = ns[0].midi;
+        prevPitch = ns[ns.length-1].midi;
+        prevFinger = fs[fs.length-1];
+        pushSpan(m.beat);
+        continue;
+      }
+
+      const n = m.notes[0];
+      const pitch = n.midi;
+      let f;
+
+      if (pos == null) {
+        f = hand === 'R' ? 3 : 5;
+        pos = pitch - sign * OFF[f-1];
+      } else {
+        const r = sign * (pitch - pos);
+        if (r >= -1 && r <= 8) {
+          let best = [];
+          for (let i = 0; i < 5; i++) {
+            const d = Math.abs(OFF[i] - r);
+            if (!best.length || d < best[0].d) best = [{ i, d }];
+            else if (d === best[0].d) best.push({ i, d });
+          }
+          let pick = best.length > 1 ? best[rnd() < 0.5 ? 0 : 1] : best[0];
+          f = pick.i + 1;
+          if (f === prevFinger && pitch !== prevPitch) {
+            const alt = best.find(b => b.i + 1 !== prevFinger);
+            if (alt) f = alt.i + 1;
+            else f = Math.max(1, Math.min(5, f + (r > OFF[f-1] ? 1 : -1)));
+          }
+        } else if (r > 8) {
+          const step = prevPitch != null && Math.abs(pitch - prevPitch) <= 2;
+          f = step ? 1 : (rnd() < 0.7 ? 3 : 4);
+          pos = pitch - sign * OFF[f-1];
+        } else {
+          const step = prevPitch != null && Math.abs(pitch - prevPitch) <= 2;
+          f = step ? (rnd() < 0.7 ? 3 : 2) : 1;
+          pos = pitch - sign * OFF[f-1];
+        }
+      }
+      n.finger = f;
+      prevPitch = pitch;
+      prevFinger = f;
+      pushSpan(m.beat);
+    }
+    spanOf[hand] = timeline;
+  }
+  return spanOf;
+}
+
+/* ================= Cost-based DP fingering engine (Viterbi) =============
+   State per note-event = assigned finger (chords: enumerated finger sets).
+   Transition costs come from an ergonomic model: finger-pair span tables,
+   crossing / thumb-under penalties, hand-shift cost in white-key units,
+   black-key thumb/pinky penalties, natural finger-order rewards, and
+   rest-gap-aware repositioning. k-best Viterbi yields genuinely different
+   near-optimal global fingerings (variants A/B/C).                        */
+
+const USE_GREEDY_ENGINE = false;   // A/B flag: true = old greedy engine
+
+// black-key test usable before the canvas section's isBlack const exists
+const isBlackKey = m => [1,3,6,8,10].includes(((m % 12) + 12) % 12);
+
+// white-key index helpers (hand positions are tracked in white-key units)
+const W_IN_OCT = [0,0,1,1,2,3,3,4,4,5,5,6];
+const wIdx = m => Math.floor(m/12)*7 + W_IN_OCT[((m%12)+12)%12];
+const W_TO_SEMI = [0,2,4,5,7,9,11];
+const wToMidi = wi => Math.floor(wi/7)*12 + W_TO_SEMI[((wi%7)+7)%7];
+
+// finger-pair span table (semitones, low finger < high finger):
+// [minPractical, minComfortable, maxComfortable, maxPractical]
+const FSPAN = {
+  12:[-5,-3,8,10], 13:[-4,-2,10,12], 14:[-3,-1,12,14], 15:[-1,1,13,15],
+  23:[1,1,3,5],    24:[1,1,5,7],     25:[2,2,8,10],
+  34:[1,1,2,4],    35:[1,1,5,7],     45:[1,1,3,5],
+};
+
+/** ergonomic cost of sounding pB with fB right after pA with fA.
+    dir = +1 for RH, -1 for LH (LH is the mirror image). */
+function pairCost(fA, pA, fB, pB, dir) {
+  const d = dir * (pB - pA);
+  if (fA === fB) return pB === pA ? 0 : 4 + Math.abs(d) * 0.6; // same-finger repeat
+  const lo = Math.min(fA, fB), hi = Math.max(fA, fB);
+  const s = fB > fA ? d : -d;          // interval oriented low-finger -> high-finger
+  const [minP, minC, maxC, maxP] = FSPAN[lo * 10 + hi];
+  const thumb = lo === 1;
+  let c;
+  if (s < minP)      c = 10 + 2 * (minP - s);          // impossible-ish crossing
+  else if (s < minC) {
+    c = thumb ? 1.2 + 0.3 * (minC - s)                 // thumb-under/over: moderate
+              : 7 + (minC - s);                        // other crossings: heavy
+    if (thumb && fB === 1 && isBlackKey(pB)) c += 1;   // thumb-under onto a black key
+  }
+  else if (s > maxP) c = 10 + 2 * (s - maxP);
+  else if (s > maxC) c = 1 + 0.7 * (s - maxC);         // stretch
+  else {
+    c = 0;
+    if ((d > 0 && fB > fA) || (d < 0 && fB < fA)) c -= 0.3; // natural finger order
+  }
+  return c;
+}
+
+/** group one hand's events into time-ordered moments (chords merged),
+    with rest-gap since the previous moment. */
+function buildMoments(events, hand) {
+  const dir = hand === 'R' ? 1 : -1;
+  const evs = events.filter(e => e.hand === hand)
+    .sort((a,b)=>a.startBeat-b.startBeat || dir*(a.midi-b.midi)); // thumb-side note first
+  const moments = [];
+  for (const e of evs) {
+    const m = moments[moments.length-1];
+    if (m && Math.abs(m.beat - e.startBeat) < 1e-6) m.notes.push(e);
+    else moments.push({ beat: e.startBeat, notes: [e] });
+  }
+  for (let i = 0; i < moments.length; i++) {
+    const m = moments[i];
+    m.end = m.beat + Math.max(...m.notes.map(n => n.durationBeats));
+    m.gap = i === 0 ? 99 : Math.max(0, m.beat - moments[i-1].end);
+  }
+  return moments;
+}
+
+/** enumerate finger states for a moment: 5 single fingers, or increasing
+    finger combinations for chords, with span-based emission cost. */
+function momentStates(moment, hand) {
+  const dir = hand === 'R' ? 1 : -1;
+  const notes = moment.notes.slice(0, 5);
+  const n = notes.length;
+  const combos = [];
+  (function gen(start, acc) {
+    if (acc.length === n) { combos.push(acc.slice()); return; }
+    for (let f = start; f <= 5 - (n - acc.length - 1); f++) {
+      acc.push(f); gen(f + 1, acc); acc.pop();
+    }
+  })(1, []);
+  const states = [];
+  for (const fs of combos) {
+    let emit = 0;
+    for (let i = 0; i < n; i++) {
+      if ((fs[i] === 1 || fs[i] === 5) && isBlackKey(notes[i].midi)) emit += 0.5;
+    }
+    for (let i = 0; i + 1 < n; i++) {
+      const s = dir * (notes[i+1].midi - notes[i].midi);   // >0 away from thumb
+      const [minP, minC, maxC, maxP] = FSPAN[fs[i] * 10 + fs[i+1]];
+      if (s < minP || s > maxP) emit += 40;
+      else if (s < minC) emit += 3 + (minC - s);
+      else if (s > maxC) emit += 1 + 0.7 * (s - maxC);
+      // prefer fingers spaced like the white-key gaps they cover
+      const dw = Math.abs(wIdx(notes[i+1].midi) - wIdx(notes[0].midi));
+      emit += 0.1 * Math.abs((fs[i+1] - fs[0]) - dw);
+    }
+    states.push({
+      fs, emit, n,
+      posW: wIdx(notes[0].midi) - dir * (fs[0] - 1),   // implied thumb white-index
+      f0: fs[0], p0: notes[0].midi,
+    });
+  }
+  states.sort((a,b)=>a.emit-b.emit);
+  const ok = states.filter(s => s.emit < 30);
+  return (ok.length ? ok : states.slice(0, 1)).slice(0, 10);
+}
+
+/** transition cost between consecutive moment-states */
+function transCost(A, B, gap, dir) {
+  let c = 0;
+  if (A.n === 1 && B.n === 1) {
+    let pc = pairCost(A.f0, A.p0, B.f0, B.p0, dir);
+    if (gap >= 1) pc = Math.min(pc, 0.5);      // hand can lift during a rest
+    c += pc;
+  } else {
+    c += 0.2;                                   // chord boundary: shift term dominates
+  }
+  let sc = 0.4 * Math.abs(B.posW - A.posW);     // hand-position shift (white keys)
+  if (gap >= 1) sc *= 0.15;                     // rests make repositioning cheap
+  return c + sc;
+}
+
+/** moment states constrained by user pins (pin = eventId -> finger).
+    Pinned notes become hard Viterbi constraints; for single notes the pinned
+    finger is always representable even when ergonomically costly. */
+function statesForMoment(moment, hand, pins) {
+  let states = momentStates(moment, hand);
+  if (pins && pins.size) {
+    const cons = [];
+    moment.notes.forEach((n, i) => {
+      if (n.id != null && pins.has(n.id)) cons.push([i, pins.get(n.id)]);
+    });
+    if (cons.length) {
+      const ok = states.filter(st =>
+        cons.every(([i, f]) => st.fs[Math.min(i, st.fs.length - 1)] === f));
+      if (ok.length) states = ok;
+      else if (moment.notes.length === 1) {
+        const f = cons[0][1];
+        const dir = hand === 'R' ? 1 : -1;
+        const p = moment.notes[0].midi;
+        states = [{
+          fs: [f], n: 1,
+          emit: (f === 1 || f === 5) && isBlackKey(p) ? 0.5 : 0,
+          posW: wIdx(p) - dir * (f - 1), f0: f, p0: p,
+        }];
+      }
+      // unsatisfiable chord pin: fall back to unconstrained states
+    }
+  }
+  return states;
+}
+
+/** k-best Viterbi over one hand's moments. Returns { statesList, paths } where
+    each path is { cost, seq: stateIdx[] }; paths are distinct global solutions. */
+function kBestViterbi(moments, hand, K, pins) {
+  const dir = hand === 'R' ? 1 : -1;
+  const T = moments.length;
+  if (!T) return { statesList: [], paths: [] };
+  const statesList = moments.map(m => statesForMoment(m, hand, pins));
+  const back = [statesList[0].map(st => [{ cost: st.emit, ps: -1, pr: -1 }])];
+  for (let t = 1; t < T; t++) {
+    const gap = moments[t].gap;
+    const prevStates = statesList[t-1], prevBack = back[t-1];
+    back.push(statesList[t].map(st => {
+      const cands = [];
+      for (let s2 = 0; s2 < prevStates.length; s2++) {
+        const tc = transCost(prevStates[s2], st, gap, dir) + st.emit;
+        const lst = prevBack[s2];
+        for (let r = 0; r < lst.length; r++) {
+          cands.push({ cost: lst[r].cost + tc, ps: s2, pr: r });
+        }
+      }
+      cands.sort((a,b)=>a.cost-b.cost);
+      return cands.slice(0, K);
+    }));
+  }
+  const finals = [];
+  const last = back[T-1];
+  for (let s = 0; s < last.length; s++)
+    for (let r = 0; r < last[s].length; r++)
+      finals.push({ cost: last[s][r].cost, s, r });
+  finals.sort((a,b)=>a.cost-b.cost);
+  const paths = [];
+  for (const f of finals.slice(0, K)) {
+    const seq = new Array(T);
+    let s = f.s, r = f.r;
+    for (let t = T - 1; t >= 0; t--) {
+      seq[t] = s;
+      const e = back[t][s][r];
+      s = e.ps; r = e.pr;
+    }
+    paths.push({ cost: f.cost, seq });
+  }
+  return { statesList, paths };
+}
+
+/** DP path -> stable position segments for the hand-span visualization.
+    A segment is the contiguous stretch between shift transitions. */
+function buildSegments(moments, statesList, seq, hand) {
+  const dir = hand === 'R' ? 1 : -1;
+  const raw = [];
+  let cur = null;
+  for (let t = 0; t < moments.length; t++) {
+    const st = statesList[t][seq[t]];
+    const pitches = moments[t].notes.map(n => n.midi);
+    if (!cur || Math.abs(st.posW - cur.posW) >= 2) {   // position shift
+      if (cur) cur.endBeat = moments[t].beat;
+      cur = { posW: st.posW, beat: moments[t].beat, endBeat: Infinity,
+              minP: Math.min(...pitches), maxP: Math.max(...pitches) };
+      raw.push(cur);
+    } else {
+      cur.minP = Math.min(cur.minP, ...pitches);
+      cur.maxP = Math.max(cur.maxP, ...pitches);
+    }
+  }
+  return raw.map(s => {
+    const wLo = dir === 1 ? s.posW : s.posW - 4;
+    const wHi = dir === 1 ? s.posW + 4 : s.posW;
+    return {
+      beat: s.beat, endBeat: s.endBeat,
+      low: Math.min(wToMidi(wLo), s.minP),
+      high: Math.max(wToMidi(wHi), s.maxP),
+    };
+  });
+}
+
+/** Compute k-best fingerings for both hands. apply(v) writes event.finger for
+    variant v and returns the per-hand span segments. Pins (eventId -> finger)
+    constrain every variant. */
+function computeFingeringData(events, K = 3, pins = null) {
+  if (USE_GREEDY_ENGINE) {
+    return {
+      count: K,
+      fingerString(v, hand) {
+        const evs = events.filter(e => e.hand === hand)
+          .sort((a,b)=>a.startBeat-b.startBeat || a.midi-b.midi);
+        return evs.map(e => e.finger || '').join('');
+      },
+      apply(v) {
+        const pts = assignFingeringsGreedy(events, v + 1);
+        const segs = {};
+        for (const hand of ['R','L']) {
+          const out = [];
+          for (const p of pts[hand]) {
+            const l = out[out.length-1];
+            if (l && l.low === p.low && l.high === p.high) continue;
+            if (l) l.endBeat = p.beat;
+            out.push({ beat: p.beat, endBeat: Infinity, low: p.low, high: p.high });
+          }
+          segs[hand] = out;
+        }
+        return segs;
+      },
+      alternativeFingers() { return []; },
+    };
+  }
+  const per = {};
+  for (const hand of ['R','L']) {
+    const moments = buildMoments(events, hand);
+    per[hand] = { moments, ...kBestViterbi(moments, hand, K, pins) };
+  }
+  const count = Math.max(1, per.R.paths.length, per.L.paths.length);
+  const fingersByVariant = Array.from({ length: count }, () => new Map());
+  for (let v = 0; v < count; v++) {
+    for (const hand of ['R','L']) {
+      const H = per[hand];
+      if (!H.paths.length) continue;
+      const path = H.paths[Math.min(v, H.paths.length - 1)];
+      path.seq.forEach((si, t) => {
+        const st = H.statesList[t][si];
+        H.moments[t].notes.forEach((n2, i) => {
+          fingersByVariant[v].set(n2.id, st.fs[Math.min(i, st.fs.length - 1)]);
+        });
+      });
+    }
+  }
+  return {
+    count,
+    fingerString(v, hand) {
+      const H = per[hand];
+      if (!H.paths.length) return '';
+      const path = H.paths[Math.min(v, H.paths.length - 1)];
+      return path.seq.map((si, t) => H.statesList[t][si].fs.join('')).join('');
+    },
+    apply(v) {
+      const spans = {};
+      for (const hand of ['R','L']) {
+        const H = per[hand];
+        if (!H.paths.length) { spans[hand] = []; continue; }
+        const path = H.paths[Math.min(v, H.paths.length - 1)];
+        path.seq.forEach((si, t) => {
+          const st = H.statesList[t][si];
+          H.moments[t].notes.forEach((n2, i) => {
+            n2.finger = st.fs[Math.min(i, st.fs.length - 1)];
+          });
+        });
+        spans[hand] = buildSegments(H.moments, H.statesList, path.seq, hand);
+      }
+      return spans;
+    },
+    alternativeFingers(eventId, activeVariant) {
+      const current = fingersByVariant[Math.min(activeVariant, count - 1)].get(eventId);
+      return [...new Set(fingersByVariant.map(m => m.get(eventId)))]
+        .filter(f => f != null && f !== current)
+        .slice(0, 2);
+    },
+  };
+}
+
+/** Rank fingers 1..5 for one note by re-solving that hand's DP with each
+    candidate pinned (existing pins honored). Best-first order. */
+function rankFingerOptions(eventId) {
+  const ev = state.events.find(e => e.id === eventId);
+  if (!ev) return [];
+  const moments = buildMoments(state.events, ev.hand);
+  const out = [];
+  for (let f = 1; f <= 5; f++) {
+    const pins = new Map(state.pins);
+    pins.set(eventId, f);
+    const res = kBestViterbi(moments, ev.hand, 1, pins);
+    out.push({ f, cost: res.paths.length ? res.paths[0].cost : Infinity });
+  }
+  out.sort((a, b) => a.cost - b.cost);
+  return out;
+}
+
+/** Load-time sanity checks for the DP engine (console-assert only, no UI).
+    Also records what the old greedy engine produced, for A/B comparison. */
+function runFingeringSelfTests() {
+  const mkEvs = (arr, hand) => arr.map((m, i) =>
+    ({ startBeat: i, durationBeats: 1, midi: m, hand }));
+  const fingersOf = evs => evs.map(e => e.finger).join('');
+  const cases = [];
+  const check = (name, evs, hand, expect, expectSegs) => {
+    const gevs = evs.map(e => ({...e}));
+    assignFingeringsGreedy(gevs, 1);
+    const greedy = fingersOf(gevs);
+    const data = computeFingeringData(evs, 1);
+    const spans = data.apply(0);
+    const dp = fingersOf(evs);
+    const segs = spans[hand].length;
+    const pass = dp === expect && (expectSegs == null || segs === expectSegs);
+    cases.push({ name, expect, dp, segs, greedy, pass });
+    console.assert(pass, 'fingering self-test failed: ' + name +
+      ' expected=' + expect + ' got=' + dp + ' segs=' + segs);
+  };
+
+  const asc = [60,62,64,65,67,69,71,72];              // C4..C5
+  check('C scale RH ascending',  mkEvs(asc, 'R'), 'R', '12312345');
+  check('C scale RH descending', mkEvs(asc.slice().reverse(), 'R'), 'R', '54321321');
+  check('five-finger phrase, no shifts',
+        mkEvs([60,62,64,65,67,65,64,62,60], 'R'), 'R', '123454321', 1);
+  const alberti = [];
+  for (let i = 0; i < 4; i++) alberti.push(48, 55, 52, 55);   // C3 G3 E3 G3
+  check('Alberti bass LH stable', mkEvs(alberti, 'L'), 'L', '5131513151315131', 1);
+
+  window.__selftests = { pass: cases.every(c => c.pass), cases };
+  return window.__selftests;
+}
+
+/* ------------------------------ App state ------------------------------- */
+const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const NOTE_NAMES_FLAT = ['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
+const noteNames = () => (state.keyFifths < 0 ? NOTE_NAMES_FLAT : NOTE_NAMES);
+const midiName = (m, oct = true) =>
+  noteNames()[((m % 12) + 12) % 12] + (oct ? (Math.floor(m/12) - 1) : '');
+
+const state = {
+  events: DEMO_PIECE.map(e => ({...e})),
+  spans: null,
+  fingerData: null,
+  variant: 0,        // which k-best fingering variant is applied (A/B/C)
+  numVariants: 1,
+  totalBeats: 0,
+  bpmBase: 100,
+  tempoPct: 100,
+  playing: false,
+  curBeat: -2,           // 2-beat count-in
+  anchorTime: 0,         // AudioContext time when curBeat was rebased
+  anchorBeat: -2,
+  schedPtr: 0,
+  showNames: true,
+  showFingers: true,
+  showSpans: true,
+  scoreShowNames: true,
+  scoreShowFingers: true,
+  scoreShowAlternatives: true,
+  scoreDirty: true,
+  labelSize: 10,
+  pieceTitle: 'Ode to Joy — L. van Beethoven (arr.)',
+  timeSig: { num: 4, den: 4 },
+  keyFifths: 0,
+  measureStarts: Array.from({ length: 16 }, (_, i) => i * 4),
+  viewEndBeat: null,     // always null now — no playback caps
+  pins: new Map(),       // eventId -> pinned finger (user edits)
+  editingFingerings: false,
+  editBaseline: null,
+  editHistory: [],
+  instrument: 'grand',
+  sourceType: 'Built-in demo',
+  omrReview: false,
+};
+
+const sessionEvents = [];
+function track(name, detail) {
+  sessionEvents.push({ name, detail: detail || '', at: new Date().toISOString() });
+  if (sessionEvents.length > 40) sessionEvents.shift();
+}
+
+function updateEvidence() {
+  const put = (id, value) => { const el = document.getElementById(id); if (el) el.textContent = value; };
+  put('evSource', state.sourceType);
+  put('evVariants', state.numVariants);
+  put('evPins', state.pins.size);
+  put('evNotes', state.events.length);
+  const counts = {};
+  sessionEvents.forEach(e => { counts[e.name] = (counts[e.name] || 0) + 1; });
+  const list = document.getElementById('evEvents');
+  if (!list) return;
+  const rows = Object.entries(counts).slice(-8).reverse();
+  list.innerHTML = rows.length ? rows.map(([name, count]) =>
+    '<li><span>' + name.replace(/_/g, ' ') + '</span><span>' + count + '</span></li>'
+  ).join('') : '<li><span>No events yet</span><span>LOCAL ONLY</span></li>';
+}
+
+function updateVariantLabel() {
+  const lbl = document.getElementById('variantLabel');
+  if (lbl) lbl.textContent = 'Primary fingering · ' + state.numVariants +
+    (state.numVariants === 1 ? ' path analyzed' : ' paths analyzed');
+}
+
+/** apply an already-computed k-best variant (cheap; no re-solve) */
+function applyVariant(v) {
+  if (!state.fingerData) return;
+  state.variant = ((v % state.numVariants) + state.numVariants) % state.numVariants;
+  state.spans = state.fingerData.apply(state.variant);
+  state.scoreDirty = true;
+  updateVariantLabel();
+}
+
+/** full recompute: re-solve k-best DP for the current events (pins honored) */
+function recompute(variant) {
+  state.events.forEach((e, i) => { e.id = i; });   // stable note identity
+  state.fingerData = computeFingeringData(state.events, 3, state.pins);
+  state.numVariants = state.fingerData.count;
+  applyVariant(variant != null ? variant : state.variant);
+  state.totalBeats = state.events.reduce((m,e)=>Math.max(m, e.startBeat + e.durationBeats), 0);
+  state.scoreDirty = true;
+}
+recompute(0);
+
+/* ------------------------------- Audio ---------------------------------- */
+let acx = null, masterGain = null, compressor = null;
+const liveNodes = new Set();
+const SOUNDFONT_BASE = 'https://cdn.jsdelivr.net/gh/gleitz/midi-js-soundfonts@gh-pages/FluidR3_GM/';
+const PLAYBACK_INSTRUMENTS = {
+  grand:  { name:'Grand Piano', sf:'acoustic_grand_piano', synth:'piano', release:0.42 },
+  rhodes: { name:'Rhodes', sf:'electric_piano_1', synth:'rhodes', release:0.58 },
+  stage:  { name:'Stage Grand', sf:'bright_acoustic_piano', synth:'stage', release:0.38 },
+  synth:  { name:'Synth Piano (offline)', sf:null, synth:'piano', release:0.24 },
+};
+const SAMPLE_FLATS = ['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
+const SAMPLE_SHARPS = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const sampler = { cache:new Map(), pending:new Map(), failures:new Map(), disabled:new Set() };
+let playLoadToken = 0;
+
+function ensureAudio() {
+  if (!acx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    acx = new AC();
+    compressor = acx.createDynamicsCompressor();
+    compressor.threshold.value = -18;
+    compressor.ratio.value = 6;
+    masterGain = acx.createGain();
+    masterGain.gain.value = 0.9;
+    masterGain.connect(compressor).connect(acx.destination);
+  }
+  if (acx.state === 'suspended') acx.resume();
+  return acx;
+}
+
+function sampleName(midi, names) {
+  return names[((midi % 12) + 12) % 12] + (Math.floor(midi / 12) - 1);
+}
+function sampleKey(sf, midi) { return sf + '/' + sampleName(midi, SAMPLE_FLATS); }
+function fetchDecode(url) {
+  return Promise.race([
+    fetch(url).then(r => {
+      if (!r.ok) throw new Error('sample http ' + r.status);
+      return r.arrayBuffer();
+    }).then(ab => new Promise((resolve, reject) => acx.decodeAudioData(ab, resolve, reject))),
+    new Promise((_, reject) => setTimeout(() => reject(new Error('sample timeout')), 3500)),
+  ]);
+}
+function loadSample(sf, midi) {
+  const key = sampleKey(sf, midi);
+  if (sampler.cache.has(key)) return Promise.resolve(sampler.cache.get(key));
+  if (sampler.pending.has(key)) return sampler.pending.get(key);
+  if (!sf || sampler.disabled.has(sf) || !window.fetch) return Promise.resolve(null);
+  ensureAudio();
+  const flat = sampleName(midi, SAMPLE_FLATS);
+  const sharp = sampleName(midi, SAMPLE_SHARPS);
+  const base = SOUNDFONT_BASE + sf + '-mp3/';
+  const task = fetchDecode(base + encodeURIComponent(flat) + '.mp3')
+    .catch(err => sharp === flat ? Promise.reject(err) :
+      fetchDecode(base + encodeURIComponent(sharp) + '.mp3'))
+    .then(buffer => { sampler.cache.set(key, buffer); return buffer; })
+    .catch(() => {
+      sampler.cache.set(key, null);
+      const failures = (sampler.failures.get(sf) || 0) + 1;
+      sampler.failures.set(sf, failures);
+      if (failures >= 3) sampler.disabled.add(sf);
+      return null;
+    })
+    .finally(() => sampler.pending.delete(key));
+  sampler.pending.set(key, task);
+  return task;
+}
+function getSample(sf, midi) { return sf ? (sampler.cache.get(sampleKey(sf, midi)) || null) : null; }
+async function preloadInstrument() {
+  const instrument = PLAYBACK_INSTRUMENTS[state.instrument] || PLAYBACK_INSTRUMENTS.grand;
+  if (!instrument.sf) return true;
+  const unique = [...new Set(state.events.map(e => e.midi))];
+  const results = await Promise.all(unique.map(midi => loadSample(instrument.sf, midi)));
+  return results.some(Boolean);
+}
+
+/** Dependable synthesized fallback, voiced to resemble the selected keyboard. */
+function playSynthNote(midi, when, durSec, vel, voice) {
+  if (!acx) return;
+  when = Math.max(when, acx.currentTime + 0.002);
+  const freq = 440 * Math.pow(2, (midi - 69) / 12);
+  const g = acx.createGain();
+  const lp = acx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = Math.min(9000, freq * 5.5);
+  lp.Q.value = 0.4;
+
+  const oscs = [];
+  const mk = (type, f, amt) => {
+    const o = acx.createOscillator();
+    const og = acx.createGain();
+    o.type = type; o.frequency.value = f; og.gain.value = amt;
+    o.connect(og).connect(lp);
+    oscs.push(o);
+    return o;
+  };
+  if (voice === 'rhodes') {
+    mk('sine', freq, 0.78);
+    mk('sine', freq * 2.001, 0.20);
+    mk('triangle', freq * 3.998, 0.08);
+    lp.frequency.value = Math.min(6500, freq * 5);
+  } else if (voice === 'stage') {
+    mk('triangle', freq, 0.48);
+    mk('sawtooth', freq * 1.003, 0.20);
+    mk('sine', freq * 2.001, 0.26);
+    lp.frequency.value = Math.min(11000, freq * 8);
+  } else {
+    mk('triangle', freq, 0.55);
+    mk('triangle', freq * 1.0028, 0.45);
+    mk('sine', freq * 2.001, 0.22);
+  }
+
+  lp.connect(g).connect(masterGain);
+  const end = when + Math.max(durSec, 0.08);
+  const rel = 0.22;
+  g.gain.setValueAtTime(0.0001, when);
+  g.gain.exponentialRampToValueAtTime(vel, when + 0.006);
+  g.gain.setTargetAtTime(vel * 0.22, when + 0.02, 0.35); // percussive decay
+  g.gain.setTargetAtTime(0.0001, end, 0.055);            // click-free release
+
+  const pack = { oscs, g };
+  liveNodes.add(pack);
+  oscs.forEach(o => { o.start(when); o.stop(end + rel + 0.2); });
+  oscs[0].onended = () => liveNodes.delete(pack);
+}
+
+function playNote(midi, when, durSec, vel) {
+  const instrument = PLAYBACK_INSTRUMENTS[state.instrument] || PLAYBACK_INSTRUMENTS.grand;
+  const buffer = getSample(instrument.sf, midi);
+  if (!buffer) {
+    playSynthNote(midi, when, durSec, vel, instrument.synth);
+    return;
+  }
+  when = Math.max(when, acx.currentTime + 0.002);
+  const src = acx.createBufferSource();
+  const gain = acx.createGain();
+  src.buffer = buffer;
+  gain.gain.setValueAtTime(0.0001, when);
+  gain.gain.linearRampToValueAtTime(vel * 1.08, when + 0.008);
+  gain.gain.setValueAtTime(vel * 0.76, when + Math.min(0.09, durSec * 0.35));
+  gain.gain.exponentialRampToValueAtTime(0.0001, when + durSec + instrument.release);
+  src.connect(gain).connect(masterGain);
+  const pack = { oscs:[src], g:gain };
+  liveNodes.add(pack);
+  src.start(when);
+  src.stop(when + durSec + instrument.release + 0.05);
+  src.onended = () => liveNodes.delete(pack);
+}
+
+function killAudio() {
+  for (const p of liveNodes) {
+    try { p.g.gain.cancelScheduledValues(0); p.g.gain.setTargetAtTime(0.0001, acx.currentTime, 0.02); } catch(e){}
+    p.oscs.forEach(o => { try { o.stop(acx.currentTime + 0.06); } catch(e){} });
+  }
+  liveNodes.clear();
+}
+
+/* ------------------------------ Transport ------------------------------- */
+const bps = () => (state.bpmBase * state.tempoPct / 100) / 60;
+const endBeat = () => state.viewEndBeat != null ? state.viewEndBeat : state.totalBeats;
+
+function getBeat() {
+  if (!state.playing || !acx) return state.curBeat;
+  return state.anchorBeat + (acx.currentTime - state.anchorTime) * bps();
+}
+function rebase(beat) {
+  state.anchorBeat = beat;
+  state.anchorTime = acx ? acx.currentTime : 0;
+  state.curBeat = beat;
+}
+function setSchedPtrTo(beat) {
+  const evs = state.events;
+  let i = 0;
+  while (i < evs.length && evs[i].startBeat < beat - 1e-6) i++;
+  state.schedPtr = i;
+}
+
+async function play() {
+  ensureAudio();
+  const token = ++playLoadToken;
+  const instrument = PLAYBACK_INSTRUMENTS[state.instrument] || PLAYBACK_INSTRUMENTS.grand;
+  if (instrument.sf) {
+    playBtn.disabled = true;
+    instrumentStatus.textContent = 'Loading…';
+    const sampled = await preloadInstrument().catch(() => false);
+    playBtn.disabled = false;
+    if (token !== playLoadToken) return;
+    instrumentStatus.textContent = sampled ? '' : 'Synth fallback';
+    if (!sampled) toast(instrument.name + ' samples unavailable — using the offline voice');
+  }
+  let b = getBeat();
+  if (b >= endBeat() - 1e-6) b = -2;
+  rebase(b);
+  setSchedPtrTo(b);
+  state.playing = true;
+  playBtn.innerHTML = '&#10073;&#10073;&#xFE0E; Pause';
+  track('play_started');
+}
+function pause() {
+  playLoadToken++;
+  state.curBeat = getBeat();
+  state.playing = false;
+  killAudio();
+  playBtn.innerHTML = '&#9654;&#xFE0E; Play';
+}
+function restart() {
+  killAudio();
+  if (state.playing && acx) { rebase(-2); setSchedPtrTo(-2); }
+  else { state.curBeat = -2; }
+  hitFx.length = 0;
+}
+
+function schedule() {
+  if (!state.playing || !acx) return;
+  const cb = getBeat();
+  const look = 0.25 * bps() + 0.1;
+  const evs = state.events;
+  const eb = endBeat();
+  while (state.schedPtr < evs.length && evs[state.schedPtr].startBeat < Math.min(cb + look, eb)) {
+    const e = evs[state.schedPtr++];
+    const when = acx.currentTime + (e.startBeat - cb) / bps();
+    const dur = e.durationBeats / bps();
+    const vel = e.hand === 'R' ? 0.5 : 0.34;
+    playNote(e.midi, when, dur, vel * (1 - (e.midi - 60) * 0.004));
+  }
+  if (cb > eb + 1.5) {
+    pause();
+    state.curBeat = eb;
+  }
+}
+
+/* --------------------------- Waterfall canvas --------------------------- */
+const canvas = document.getElementById('waterfall');
+const ctx = canvas.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+
+const KEY_LO = 36, KEY_HI = 96;   // C2..C7 zoom of the 88-key board
+const isBlack = m => [1,3,6,8,10].includes(((m % 12) + 12) % 12);
+let keys = [];                     // geometry cache
+let kbTop = 0, whiteH = 0, blackH = 0;
+
+function layoutKeys() {
+  const whites = [];
+  for (let m = KEY_LO; m <= KEY_HI; m++) if (!isBlack(m)) whites.push(m);
+  const ww = W / whites.length;
+  whiteH = Math.min(120, Math.max(70, H * 0.16));
+  blackH = whiteH * 0.62;
+  kbTop = H - whiteH;
+  keys = [];
+  const wx = {};
+  whites.forEach((m,i) => { wx[m] = i * ww; });
+  for (let m = KEY_LO; m <= KEY_HI; m++) {
+    if (!isBlack(m)) {
+      keys[m] = { x: wx[m], w: ww, black: false };
+    } else {
+      // black key sits between the two neighbouring whites
+      const left = wx[m-1] != null ? wx[m-1] + ww : 0;
+      const bw = ww * 0.62;
+      keys[m] = { x: left - bw/2, w: bw, black: true };
+    }
+  }
+}
+
+function keyX(m) {
+  const k = keys[Math.max(KEY_LO, Math.min(KEY_HI, m))];
+  return k || { x: 0, w: 10, black: false };
+}
+
+function resize() {
+  DPR = window.devicePixelRatio || 1;
+  const r = canvas.parentElement.getBoundingClientRect();
+  W = Math.max(300, r.width); H = Math.max(240, r.height);
+  canvas.width = Math.round(W * DPR);
+  canvas.height = Math.round(H * DPR);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  layoutKeys();
+}
+window.addEventListener('resize', resize);
+
+const HAND_COLOR = { R: '#38bdf8', L: '#4ade80' };
+
+const hitFx = [];   // particles
+function spawnFx(x, y, color) {
+  for (let i = 0; i < 6; i++) {
+    hitFx.push({
+      x: x + (Math.random()-0.5)*8, y,
+      vx: (Math.random()-0.5)*40,
+      vy: -30 - Math.random()*60,
+      life: 1, color,
+    });
+  }
+  if (hitFx.length > 240) hitFx.splice(0, hitFx.length - 240);
+}
+
+// ---- hand-span zones: key-tint with discrete snap + one-beat preview ----
+// The tinted zone holds perfectly still within a position segment and only
+// eases (180ms) to the new zone at a position shift.
+const spanVis = {
+  R: { idx: -1, dispLow: 0, dispHigh: 0, fromLow: 0, fromHigh: 0, animT0: -1 },
+  L: { idx: -1, dispLow: 0, dispHigh: 0, fromLow: 0, fromHigh: 0, animT0: -1 },
+};
+function resetSpanVis() {
+  for (const h of ['R','L']) { spanVis[h].idx = -1; spanVis[h].animT0 = -1; }
+}
+function segIndexAt(hand, beat) {
+  const tl = state.spans && state.spans[hand];
+  if (!tl || !tl.length) return -1;
+  let idx = 0;
+  for (let i = 0; i < tl.length; i++) {
+    if (tl[i].beat <= beat + 1e-6) idx = i; else break;
+  }
+  return idx;
+}
+const easeOutCubic = t => 1 - Math.pow(1 - t, 3);
+
+/** tint the actual key caps inside a zone (called once for whites, once for
+    blacks, so the tint respects real key geometry and stacking order). */
+function tintZoneKeys(zone, blackPass) {
+  const aBase = blackPass ? (zone.ghost ? 0.13 : 0.34)
+                          : (zone.ghost ? 0.06 : 0.16);
+  ctx.fillStyle = HAND_COLOR[zone.hand];
+  for (let m = Math.floor(zone.low - 1); m <= Math.ceil(zone.high + 1); m++) {
+    if (m < KEY_LO || m > KEY_HI || isBlack(m) !== blackPass) continue;
+    // soft coverage of this key by the (possibly animating) zone interval
+    const w = Math.max(0, Math.min(1,
+      Math.min(zone.high + 0.5, m + 0.5) - Math.max(zone.low - 0.5, m - 0.5)));
+    if (w <= 0.02) continue;
+    const k = keys[m];
+    ctx.globalAlpha = aBase * w;
+    if (blackPass) { roundRect(ctx, k.x + 1, kbTop + 1, k.w - 2, blackH - 2, 3); ctx.fill(); }
+    else ctx.fillRect(k.x + 1, kbTop + 1, k.w - 2, whiteH - 2);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function roundRect(c, x, y, w, h, r) {
+  r = Math.min(r, w/2, h/2);
+  c.beginPath();
+  c.moveTo(x+r, y);
+  c.arcTo(x+w, y, x+w, y+h, r);
+  c.arcTo(x+w, y+h, x, y+h, r);
+  c.arcTo(x, y+h, x, y, r);
+  c.arcTo(x, y, x+w, y, r);
+  c.closePath();
+}
+
+let lastTs = 0;
+const prevActive = new Set();
+
+function draw(ts) {
+  const dt = Math.min(0.05, (ts - lastTs) / 1000 || 0.016);
+  lastTs = ts;
+  schedule();
+  const cb = getBeat();
+  const visBeats = 8;
+  const pps = (kbTop - 8) / visBeats;   // pixels per beat
+
+  ctx.clearRect(0, 0, W, H);
+
+  // lane background
+  const grad = ctx.createLinearGradient(0, 0, 0, kbTop);
+  grad.addColorStop(0, '#0b0e14');
+  grad.addColorStop(1, '#11162080');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, kbTop);
+
+  // faint beat grid + bar lines from the parsed measure map
+  ctx.lineWidth = 1;
+  const firstBeat = Math.floor(cb);
+  for (let b = firstBeat; b < cb + visBeats + 1; b++) {
+    const y = kbTop - (b - cb) * pps;
+    if (y < 0 || y > kbTop) continue;
+    ctx.strokeStyle = 'rgba(138,147,168,0.07)';
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+  }
+  const mStarts = state.measureStarts;
+  for (let i = 0; i < mStarts.length; i++) {
+    const s = mStarts[i];
+    if (s < cb - 0.5) continue;
+    if (s > cb + visBeats + 1) break;
+    const y = kbTop - (s - cb) * pps;
+    if (y < 0 || y > kbTop) continue;
+    ctx.strokeStyle = 'rgba(138,147,168,0.22)';
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    ctx.fillStyle = 'rgba(138,147,168,0.4)';
+    ctx.font = '600 10px Inter, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('bar ' + (i + 1), 6, y - 4);
+  }
+
+  // ---- falling notes ----
+  const active = [];   // notes currently sounding
+  ctx.textBaseline = 'middle';
+  for (const e of state.events) {
+    const yBottom = kbTop - (e.startBeat - cb) * pps;
+    const hgt = e.durationBeats * pps - 3;
+    const yTop = yBottom - hgt;
+    if (yBottom < -20 || yTop > kbTop + 5) {
+      if (cb >= e.startBeat && cb < e.startBeat + e.durationBeats) active.push(e);
+      continue;
+    }
+    const k = keyX(e.midi);
+    const pad = k.black ? 0 : k.w * 0.12;
+    const x = k.x + pad, w = k.w - pad*2;
+    const sounding = cb >= e.startBeat && cb < e.startBeat + e.durationBeats;
+    if (sounding) active.push(e);
+
+    const col = HAND_COLOR[e.hand];
+    const drawTop = Math.max(yTop, -10);
+    const drawBottom = Math.min(yBottom, kbTop);
+    const dh = drawBottom - drawTop;
+    if (dh <= 1) continue;
+
+    ctx.globalAlpha = sounding ? 1 : 0.88;
+    roundRect(ctx, x, drawTop, w, dh, 4);
+    ctx.fillStyle = col + (sounding ? '' : 'cc');
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+
+    // labels: note name + finger badge (legibility rules)
+    const labelY = drawBottom - 10;
+    if (dh > 15) {
+      if (state.showNames) {
+        const wide = w >= 26;
+        const nm = midiName(e.midi, wide);
+        ctx.font = '700 ' + (w >= 22 ? 11 : 10) + 'px Inter, sans-serif';
+        ctx.fillStyle = '#08111a';
+        ctx.textAlign = 'center';
+        ctx.fillText(nm, x + w/2, drawTop + Math.min(12, dh - 4));
+      }
+      if (state.showFingers && e.finger && dh > 26) {
+        const br = 7.5;
+        const bx = x + w/2, by = labelY;
+        ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI*2);
+        ctx.fillStyle = 'rgba(8,12,20,0.85)'; ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.stroke();
+        ctx.fillStyle = '#fff';
+        ctx.font = '700 10px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(e.finger, bx, by + 0.5);
+      }
+    }
+  }
+
+  // hit flashes for notes that just became active
+  const nowIds = new Set();
+  for (const e of active) {
+    const id = e.startBeat + ':' + e.midi + e.hand;
+    nowIds.add(id);
+    if (!prevActive.has(id) && state.playing) {
+      const k = keyX(e.midi);
+      spawnFx(k.x + k.w/2, kbTop, HAND_COLOR[e.hand]);
+    }
+  }
+  prevActive.clear(); nowIds.forEach(i => prevActive.add(i));
+
+  // ---- keyboard ----
+  const activeByMidi = {};
+  for (const e of active) activeByMidi[e.midi] = e;
+
+  // ---- hand-span zones: resolve segment, discrete-snap animation, preview ----
+  const zoneDraws = [];
+  if (state.showSpans) {
+    const nowMs = performance.now();
+    for (const hand of ['L','R']) {
+      const tl = state.spans && state.spans[hand];
+      if (!tl || !tl.length) continue;
+      const idx = segIndexAt(hand, Math.max(cb, 0));
+      const v = spanVis[hand];
+      const target = tl[idx];
+      if (v.idx === -1) {                 // fresh piece / restart: snap instantly
+        v.idx = idx;
+        v.dispLow = target.low; v.dispHigh = target.high;
+        v.animT0 = -1;
+      } else if (idx !== v.idx) {         // position shift: quick 180ms ease
+        v.idx = idx;
+        v.fromLow = v.dispLow; v.fromHigh = v.dispHigh;
+        v.animT0 = nowMs;
+      }
+      if (v.animT0 >= 0) {
+        const t = Math.min(1, (nowMs - v.animT0) / 180);
+        const e = easeOutCubic(t);
+        v.dispLow = v.fromLow + (target.low - v.fromLow) * e;
+        v.dispHigh = v.fromHigh + (target.high - v.fromHigh) * e;
+        if (t >= 1) { v.animT0 = -1; v.dispLow = target.low; v.dispHigh = target.high; }
+      } else {                            // stable: hold perfectly still
+        v.dispLow = target.low; v.dispHigh = target.high;
+      }
+      zoneDraws.push({ hand, low: v.dispLow, high: v.dispHigh, ghost: false });
+      // preview: ghost the upcoming zone one beat before the shift
+      const nxt = tl[idx + 1];
+      if (nxt && cb >= nxt.beat - 1 && cb < nxt.beat &&
+          (nxt.low !== target.low || nxt.high !== target.high)) {
+        zoneDraws.push({ hand, low: nxt.low, high: nxt.high, ghost: true });
+      }
+    }
+  }
+
+  // white keys
+  for (let m = KEY_LO; m <= KEY_HI; m++) {
+    if (isBlack(m)) continue;
+    const k = keys[m];
+    const a = activeByMidi[m];
+    ctx.fillStyle = a ? HAND_COLOR[a.hand] : '#e8eaf0';
+    ctx.fillRect(k.x, kbTop, k.w, whiteH);
+    ctx.strokeStyle = '#0b0e14';
+    ctx.strokeRect(k.x + 0.5, kbTop + 0.5, k.w - 1, whiteH - 1);
+    if (m % 12 === 0) { // C labels
+      ctx.fillStyle = a ? 'rgba(8,12,20,0.7)' : '#9aa2b5';
+      ctx.font = '600 9px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(midiName(m), k.x + k.w/2, kbTop + whiteH - 8);
+    }
+  }
+  // hand-span key tint: white-key pass (blacks are drawn on top, then tinted)
+  for (const z of zoneDraws) tintZoneKeys(z, false);
+  // black keys
+  for (let m = KEY_LO; m <= KEY_HI; m++) {
+    if (!isBlack(m)) continue;
+    const k = keys[m];
+    const a = activeByMidi[m];
+    ctx.fillStyle = a ? HAND_COLOR[a.hand] : '#1c202c';
+    roundRect(ctx, k.x, kbTop, k.w, blackH, 3);
+    ctx.fill();
+    ctx.strokeStyle = '#05070c';
+    ctx.stroke();
+  }
+  // hand-span key tint: black-key pass, then ghost outlines and L/R labels
+  for (const z of zoneDraws) tintZoneKeys(z, true);
+  for (const z of zoneDraws) {
+    const kL = keyX(Math.round(z.low)), kH = keyX(Math.round(z.high));
+    const x0 = Math.min(kL.x, kH.x) + 1, x1 = Math.max(kL.x + kL.w, kH.x + kH.w) - 1;
+    if (z.ghost) {
+      // dashed outline warns of the upcoming position
+      ctx.save();
+      ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = HAND_COLOR[z.hand] + '88';
+      ctx.lineWidth = 1.5;
+      roundRect(ctx, x0, kbTop + 2, x1 - x0, whiteH - 5, 6);
+      ctx.stroke();
+      ctx.restore();
+    } else {
+      // small L/R label anchored to the tinted zone
+      const cxm = (x0 + x1) / 2;
+      roundRect(ctx, cxm - 10, kbTop - 8, 20, 16, 5);
+      ctx.fillStyle = 'rgba(11,14,20,0.92)'; ctx.fill();
+      ctx.strokeStyle = HAND_COLOR[z.hand] + '99'; ctx.stroke();
+      ctx.fillStyle = HAND_COLOR[z.hand];
+      ctx.font = '800 11px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(z.hand, cxm, kbTop + 0.5);
+    }
+  }
+  // finger badges on lit keys + glow
+  for (const e of active) {
+    const k = keyX(e.midi);
+    const yb = kbTop + (k.black ? blackH : whiteH) * 0.55;
+    // glow
+    ctx.save();
+    ctx.globalAlpha = 0.35;
+    const g2 = ctx.createRadialGradient(k.x + k.w/2, kbTop, 2, k.x + k.w/2, kbTop, 46);
+    g2.addColorStop(0, HAND_COLOR[e.hand]);
+    g2.addColorStop(1, 'transparent');
+    ctx.fillStyle = g2;
+    ctx.fillRect(k.x + k.w/2 - 46, kbTop - 46, 92, 46);
+    ctx.restore();
+    if (state.showFingers && e.finger) {
+      ctx.beginPath(); ctx.arc(k.x + k.w/2, yb, 8.5, 0, Math.PI*2);
+      ctx.fillStyle = 'rgba(8,12,20,0.9)'; ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.stroke();
+      ctx.fillStyle = '#fff';
+      ctx.font = '700 11px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(e.finger, k.x + k.w/2, yb + 0.5);
+    }
+  }
+
+  // particles
+  for (let i = hitFx.length - 1; i >= 0; i--) {
+    const p = hitFx[i];
+    p.life -= dt * 2.2;
+    if (p.life <= 0) { hitFx.splice(i,1); continue; }
+    p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 60 * dt;
+    ctx.globalAlpha = Math.max(0, p.life) * 0.8;
+    ctx.fillStyle = p.color;
+    ctx.fillRect(p.x - 1.5, p.y - 1.5, 3, 3);
+  }
+  ctx.globalAlpha = 1;
+
+  // hit line
+  ctx.strokeStyle = 'rgba(124,138,255,0.55)';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(0, kbTop); ctx.lineTo(W, kbTop); ctx.stroke();
+  ctx.lineWidth = 1;
+
+  // count-in indicator
+  if (cb < 0 && state.playing) {
+    ctx.fillStyle = 'rgba(230,233,240,0.85)';
+    ctx.font = '800 44px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(Math.ceil(-cb), W/2, kbTop * 0.4);
+  }
+
+  // position indicator (measure map aware)
+  let barNo = 1;
+  for (let i = 0; i < mStarts.length; i++) {
+    if (mStarts[i] <= cb + 1e-6) barNo = i + 1; else break;
+  }
+  posInd.textContent = 'Bar ' + Math.min(barNo, mStarts.length) + ' / ' + mStarts.length;
+
+  // score view shares the same clock: follow-along runs off this loop too
+  try { updateScoreFollow(cb); } catch (err) {}
+
+  requestAnimationFrame(draw);
+}
+
+/* --------------------------- Score view (VexFlow) ----------------------- */
+function vexAvailable() {
+  return typeof Vex !== 'undefined' && Vex.Flow;
+}
+
+function midiToVexKey(m) {
+  const n = noteNames()[((m % 12) + 12) % 12].toLowerCase();
+  const oct = Math.floor(m / 12) - 1;
+  return n + '/' + oct;
+}
+
+const KEY_SPECS = ['Cb','Gb','Db','Ab','Eb','Bb','F','C','G','D','A','E','B','F#','C#'];
+const keySpec = () => KEY_SPECS[Math.max(-7, Math.min(7, state.keyFifths || 0)) + 7];
+
+/** quantized duration → [vexDur, dots] */
+function beatsToDur(b) {
+  const table = [
+    [4, ['w',0]], [3, ['h',1]], [2, ['h',0]], [1.5, ['q',1]],
+    [1, ['q',0]], [0.75, ['8',1]], [0.5, ['8',0]], [0.25, ['16',0]],
+  ];
+  let best = table[0];
+  for (const t of table) if (Math.abs(t[0]-b) < Math.abs(best[0]-b)) best = t;
+  return best[1];
+}
+
+/** Build tickables for one hand within [b0, b1). Pads gaps with rests,
+    trims/quantizes durations, skips overlapping extra voices.
+    Labels are NOT attached here — they are laid out post-draw in label lanes
+    (see addSystemLabels) so inter-system spacing can be computed exactly.
+    Returns { notes, groups } where groups maps StaveNotes to their events. */
+function measureNotes(VF, hand, b0, b1, clef) {
+  const evs = state.events
+    .filter(e => e.hand === hand && e.startBeat >= b0 - 1e-6 && e.startBeat < b1 - 1e-6)
+    .sort((a,b)=>a.startBeat-b.startBeat || a.midi-b.midi);
+  // group chords
+  const groups = [];
+  for (const e of evs) {
+    const g = groups[groups.length-1];
+    if (g && Math.abs(g.start - e.startBeat) < 1e-6) g.evs.push(e);
+    else groups.push({ start: e.startBeat, evs: [e] });
+  }
+  const notes = [];
+  const made = [];
+  let cursor = b0;
+  const restColor = '#777';
+  const addRest = (len) => {
+    const sizes = [4,2,1,0.5,0.25];
+    let rem = len;
+    let guard = 64;
+    while (rem > 1e-4 && guard-- > 0) {
+      const s = sizes.find(s => s <= rem + 1e-6) || 0.25;
+      const [d] = beatsToDur(s);
+      const key = clef === 'bass' ? 'd/3' : 'b/4';
+      const rn = new VF.StaveNote({ clef, keys: [key], duration: d + 'r' });
+      rn.setStyle({ fillStyle: restColor, strokeStyle: restColor });
+      notes.push(rn);
+      rem -= s;
+    }
+  };
+  for (const g of groups) {
+    if (g.start > cursor + 1e-4) { addRest(g.start - cursor); cursor = g.start; }
+    else if (g.start < cursor - 1e-4) continue; // overlapping voice — keep measure monophonic
+    const durB = Math.max(0.25, Math.min(g.evs[0].durationBeats, b1 - cursor));
+    const [d, dots] = beatsToDur(durB);
+    const keys = g.evs.map(e => midiToVexKey(e.midi));  // evs sorted ascending midi
+    const sn = new VF.StaveNote({ clef, keys, duration: d });
+    for (let i = 0; i < dots; i++) VF.Dot.buildAndAttach([sn], { all: true });
+    const col = hand === 'R' ? '#0f4c66' : '#14532d';
+    sn.setStyle({ fillStyle: col, strokeStyle: col });
+    notes.push(sn);
+    made.push({ sn, evs: g.evs });
+    const durQ = 4 / { w:1, h:2, q:4, 8:8, 16:16 }[d] * (dots ? 1.5 : 1);
+    cursor = cursor + durQ;
+  }
+  if (cursor < b1 - 1e-4) addRest(b1 - cursor);
+  return { notes, groups: made };
+}
+
+/* Per-system rendering. Each system (4 bars, grand staff) lives in its own
+   SVG block whose viewBox is measured AFTER labels are placed, so a system's
+   height always contains every one of its labels. Systems stack in normal
+   block flow — a label can therefore never cross into another system's band.
+   Systems render in requestAnimationFrame chunks so long pieces never jank. */
+const SVGNS = 'http://www.w3.org/2000/svg';
+let scoreMap = null;    // { systems:[{div,svg,measures,labels,shade,line,vbY,vbH}], notes:[{ev,el,sysIdx}], complete }
+let renderGen = 0;
+
+function svgText(svg, x, y, str, size, weight, fill, cls) {
+  const t = document.createElementNS(SVGNS, 'text');
+  t.setAttribute('x', x); t.setAttribute('y', y);
+  t.setAttribute('text-anchor', 'middle');
+  t.setAttribute('font-family', 'Inter, sans-serif');
+  t.setAttribute('font-size', size);
+  t.setAttribute('font-weight', weight);
+  t.setAttribute('fill', fill);
+  t.setAttribute('stroke', 'none');   // VexFlow's svg root inherits a stroke
+  if (cls) t.setAttribute('class', cls);
+  t.textContent = str;
+  svg.appendChild(t);
+  return t;
+}
+
+/** label lanes: fingerings hug their staff (RH above treble, LH below bass),
+    pushed outward by ledger-line notes (real note bounding boxes); chord
+    digits stack in a tight single column; note letters use the inner lanes. */
+function addSystemLabels(map, sys, sysIdx, svg, treble, bass, groups, hand) {
+  const fSize = state.labelSize + 1, nSize = state.labelSize;
+  const lh = fSize + 1;
+  const trebleTop = treble.getYForLine(0), trebleBot = treble.getYForLine(4);
+  const bassTop = bass.getYForLine(0), bassBot = bass.getYForLine(4);
+  for (const g of groups) {
+    const sn = g.sn;
+    let bb = null;
+    try { bb = sn.getBoundingBox(); } catch (e) {}
+    let xc;
+    try { xc = sn.getAbsoluteX() + 5.5; } catch (e) { xc = bb ? bb.x + bb.w / 2 : 0; }
+    const noteTop = bb ? bb.y : (hand === 'R' ? trebleTop : bassTop);
+    const noteBot = bb ? bb.y + bb.h : (hand === 'R' ? trebleBot : bassBot);
+
+    if (state.scoreShowFingers) {
+      const listed = g.evs.slice().sort((a, b) => b.midi - a.midi);  // top digit = top note
+      const n = listed.length;
+      const yStart = hand === 'R'
+        ? Math.min(trebleTop, noteTop) - 8 - (n - 1) * lh
+        : Math.max(bassBot, noteBot) + 8 + fSize * 0.75;
+      listed.forEach((ev2, k2) => {
+        const y = yStart + k2 * lh;
+        const pinned = state.pins.has(ev2.id);
+        const t = svgText(svg, xc, y, ev2.finger, fSize, '700',
+          pinned ? '#b58af7' : '#5b63d6',
+          'kg-label kg-finger' + (pinned ? ' kg-pinned' : ''));
+        t.dataset.eventId = ev2.id;
+        t.setAttribute('role', 'button');
+        t.setAttribute('tabindex', '0');
+        t.setAttribute('aria-label', (state.editingFingerings ? 'Try next suggested finger for ' : 'Edit fingering for ') + midiName(ev2.midi));
+        if (pinned) {
+          const u = document.createElementNS(SVGNS, 'rect');
+          u.setAttribute('x', xc - 5); u.setAttribute('y', y + 1.5);
+          u.setAttribute('width', 10); u.setAttribute('height', 1.8);
+          u.setAttribute('rx', 0.9);
+          u.setAttribute('fill', '#b58af7');
+          u.setAttribute('stroke', 'none');
+          u.setAttribute('class', 'kg-pin-mark');
+          svg.appendChild(u);
+        }
+        // generous invisible hit target
+        const hit = document.createElementNS(SVGNS, 'rect');
+        hit.setAttribute('x', xc - 9); hit.setAttribute('y', y - fSize);
+        hit.setAttribute('width', 18); hit.setAttribute('height', fSize + 7);
+        hit.setAttribute('fill', 'transparent');
+        hit.setAttribute('stroke', 'none');
+        hit.setAttribute('class', 'kg-hit');
+        hit.dataset.eventId = ev2.id;
+        svg.appendChild(hit);
+        sys.labels.push(t);
+
+        // Surface the global path substitutions directly on the score. They
+        // are deliberately quieter than the primary digit, and clicking one
+        // pins it as a hard constraint before re-solving neighboring notes.
+        if (state.scoreShowAlternatives && state.fingerData) {
+          const alternatives = state.fingerData.alternativeFingers(ev2.id, state.variant);
+          const altY = hand === 'R' ? y - fSize - 5 : y + fSize + 7;
+          const totalW = Math.max(0, alternatives.length - 1) * 12;
+          alternatives.forEach((f, ai) => {
+            const ax = xc - totalW / 2 + ai * 12;
+            const alt = svgText(svg, ax, altY, f, Math.max(7, fSize - 2), '700',
+              '#7c8aff', 'kg-label kg-alt-finger');
+            alt.dataset.eventId = ev2.id;
+            alt.dataset.finger = f;
+            alt.setAttribute('role', 'button');
+            alt.setAttribute('tabindex', '0');
+            alt.setAttribute('aria-label', 'Use finger ' + f + ' instead for ' + midiName(ev2.midi));
+            const title = document.createElementNS(SVGNS, 'title');
+            title.textContent = 'Use finger ' + f + ' instead';
+            alt.appendChild(title);
+            sys.labels.push(alt);
+            const altHit = document.createElementNS(SVGNS, 'rect');
+            altHit.setAttribute('x', ax - 10); altHit.setAttribute('y', altY - 15);
+            altHit.setAttribute('width', 20); altHit.setAttribute('height', 22);
+            altHit.setAttribute('fill', 'transparent'); altHit.setAttribute('stroke', 'none');
+            altHit.setAttribute('class', 'kg-alt-hit');
+            altHit.dataset.eventId = ev2.id; altHit.dataset.finger = f;
+            svg.appendChild(altHit);
+          });
+        }
+      });
+    }
+    if (state.scoreShowNames) {
+      const nm = g.evs.map(e => midiName(e.midi, false)).join('');
+      const y = hand === 'R'
+        ? Math.max(trebleBot, noteBot) + 12
+        : Math.min(bassTop, noteTop) - 6;
+      sys.labels.push(svgText(svg, xc, y, nm, nSize, '600', '#8a8f9c', 'kg-label kg-name'));
+    }
+    // playback mapping: one hidden notehead-highlight ellipse per event
+    let ys = [];
+    try { ys = sn.getYs(); } catch (e) {}
+    g.evs.forEach((ev2, i2) => {     // evs sorted ascending midi = keys order
+      const el = document.createElementNS(SVGNS, 'ellipse');
+      el.setAttribute('cx', xc);
+      el.setAttribute('cy', ys[i2] != null ? ys[i2] : (noteTop + noteBot) / 2);
+      el.setAttribute('rx', 6.5); el.setAttribute('ry', 4.6);
+      el.setAttribute('fill', HAND_COLOR[hand]);
+      el.setAttribute('stroke', 'none');
+      el.setAttribute('opacity', '0.85');
+      el.setAttribute('class', 'kg-hl');
+      el.style.display = 'none';
+      svg.appendChild(el);
+      map.notes.push({ ev: ev2, el, sysIdx });
+    });
+  }
+}
+
+function renderSystem(VF, sysBounds, sysIdx, isLastSystem, out, map, paperW, ks, ts) {
+  const div = document.createElement('div');
+  div.className = 'kg-system';
+  div.dataset.sys = sysIdx;
+  out.appendChild(div);
+  const renderer = new VF.Renderer(div, VF.Renderer.Backends.SVG);
+  renderer.resize(paperW, 320);
+  const c = renderer.getContext();
+  const svg = div.querySelector('svg');
+  const sys = { div, svg, measures: [], labels: [] };
+
+  const x0 = 16, availW = paperW - x0 - 12, firstW = 92;
+  const trebleY = 40, bassY = trebleY + 108;
+
+  for (let i = 0; i < sysBounds.length; i++) {
+    const [b0, b1] = sysBounds[i];
+    const mw = (availW - firstW) / 4;
+    const x = x0 + i * mw + (i > 0 ? firstW : 0);
+    const w = i === 0 ? mw + firstW : mw;
+    const treble = new VF.Stave(x, trebleY, w);
+    const bass = new VF.Stave(x, bassY, w);
+    if (i === 0) {
+      treble.addClef('treble'); bass.addClef('bass');
+      try { treble.addKeySignature(ks); bass.addKeySignature(ks); } catch (e) {}
+      if (sysIdx === 0) { treble.addTimeSignature(ts); bass.addTimeSignature(ts); }
+      const brace = new VF.StaveConnector(treble, bass).setType(VF.StaveConnector.type.BRACE);
+      const lineL = new VF.StaveConnector(treble, bass).setType(VF.StaveConnector.type.SINGLE_LEFT);
+      treble.setContext(c).draw(); bass.setContext(c).draw();
+      brace.setContext(c).draw(); lineL.setContext(c).draw();
+    } else {
+      treble.setContext(c).draw(); bass.setContext(c).draw();
+    }
+    if (isLastSystem && i === sysBounds.length - 1) {
+      new VF.StaveConnector(treble, bass).setType(VF.StaveConnector.type.BOLD_DOUBLE_RIGHT).setContext(c).draw();
+    }
+    try {
+      const tR = measureNotes(VF, 'R', b0, b1, 'treble');
+      const tL = measureNotes(VF, 'L', b0, b1, 'bass');
+      const nb = Math.max(1, b1 - b0);
+      const tv = new VF.Voice({ num_beats: nb, beat_value: 4 }).setStrict(false).addTickables(tR.notes);
+      const bv = new VF.Voice({ num_beats: nb, beat_value: 4 }).setStrict(false).addTickables(tL.notes);
+      try { VF.Accidental.applyAccidentals([tv, bv], ks); } catch (e) {}
+      const fmt = new VF.Formatter();
+      fmt.joinVoices([tv]).joinVoices([bv]);
+      fmt.format([tv, bv], Math.max(40, w - (i === 0 ? 116 : 34)));
+      const tBeams = VF.Beam.generateBeams(tR.notes.filter(n => !n.isRest()));
+      const bBeams = VF.Beam.generateBeams(tL.notes.filter(n => !n.isRest()));
+      tv.draw(c, treble);
+      bv.draw(c, bass);
+      tBeams.forEach(b => b.setContext(c).draw());
+      bBeams.forEach(b => b.setContext(c).draw());
+      addSystemLabels(map, sys, sysIdx, svg, treble, bass, tR.groups, 'R');
+      addSystemLabels(map, sys, sysIdx, svg, treble, bass, tL.groups, 'L');
+    } catch (err) {
+      svgText(svg, x + w / 2, trebleY + 60, '(bar skipped)', 9, '600', '#999', '');
+    }
+    sys.measures.push({ b0, b1, x, w, nx: x + (i === 0 ? 90 : 26) });
+  }
+
+  // measure the system's full extent — staves, ledger notes AND labels —
+  // and size the block accordingly: dynamic inter-system spacing for free.
+  let bbY = trebleY - 30, bbH = bassY - trebleY + 110;
+  try {
+    const bb = svg.getBBox();
+    if (bb && bb.height > 0) { bbY = bb.y; bbH = bb.height; }
+  } catch (e) {}
+  const pad = 8;
+  const vbY = Math.floor(bbY - pad), vbH = Math.ceil(bbH + pad * 2);
+  svg.setAttribute('viewBox', '0 ' + vbY + ' ' + paperW + ' ' + vbH);
+  svg.setAttribute('width', paperW);
+  svg.setAttribute('height', vbH);
+  sys.vbY = vbY; sys.vbH = vbH;
+
+  // playback cursor overlays (hidden until score-view playback)
+  const shade = document.createElementNS(SVGNS, 'rect');
+  shade.setAttribute('stroke', 'none');
+  shade.setAttribute('fill', 'rgba(124,138,255,0.09)');
+  shade.setAttribute('y', vbY); shade.setAttribute('height', vbH);
+  shade.setAttribute('x', 0); shade.setAttribute('width', 0);
+  shade.style.display = 'none';
+  svg.insertBefore(shade, svg.firstChild);
+  const lineEl = document.createElementNS(SVGNS, 'rect');
+  lineEl.setAttribute('stroke', 'none');
+  lineEl.setAttribute('fill', 'rgba(124,138,255,0.65)');
+  lineEl.setAttribute('width', 1.6);
+  lineEl.setAttribute('y', vbY); lineEl.setAttribute('height', vbH);
+  lineEl.style.display = 'none';
+  svg.appendChild(lineEl);
+  sys.shade = shade; sys.line = lineEl;
+  map.systems[sysIdx] = sys;
+}
+
+function renderScore() {
+  const out = document.getElementById('scoreOut');
+  const msg = document.getElementById('scoreMsg');
+  const gen = ++renderGen;
+  out.innerHTML = '';
+  scoreMap = null;
+  closeFingerPopover();
+  if (!vexAvailable()) {
+    msg.style.display = 'block';
+    msg.textContent = 'Score view needs VexFlow from CDN — it could not be loaded. The waterfall works fully offline.';
+    return;
+  }
+  if (!scoreVisible()) { state.scoreDirty = true; return; }
+  msg.style.display = 'none';
+  const VF = Vex.Flow;
+
+  // measure boundaries from the parsed measure map — the WHOLE piece, no cap
+  const starts = state.measureStarts.length ? state.measureStarts : [0];
+  const barLen = Math.max(1, state.timeSig.num * 4 / state.timeSig.den);
+  const endAll = Math.max(starts[starts.length - 1] + barLen,
+                          Math.ceil(state.totalBeats * 4) / 4);
+  const bounds = starts.map((s, i) => [s, i + 1 < starts.length ? starts[i + 1] : endAll]);
+  const ks = keySpec();
+  const ts = state.timeSig.num + '/' + state.timeSig.den;
+  const paperW = Math.min(1040, Math.max(680, (document.getElementById('scoreView').clientWidth || 1040) - 80));
+
+  const systems = [];
+  for (let i = 0; i < bounds.length; i += 4) systems.push(bounds.slice(i, i + 4));
+
+  const map = { systems: [], notes: [], complete: false, numSystems: systems.length };
+  scoreMap = map;
+  state.scoreDirty = false;
+
+  // chunked rendering: ~8 systems per animation frame keeps long pieces smooth
+  let sysIdx = 0;
+  const CHUNK = 8;
+  const renderChunk = () => {
+    if (gen !== renderGen) return;               // superseded by a newer render
+    if (!scoreVisible()) { state.scoreDirty = true; return; }
+    const lim = Math.min(sysIdx + CHUNK, systems.length);
+    for (; sysIdx < lim; sysIdx++) {
+      try {
+        renderSystem(VF, systems[sysIdx], sysIdx, sysIdx === systems.length - 1,
+                     out, map, paperW, ks, ts);
+      } catch (err) { /* skip broken system, keep going */ }
+    }
+    if (sysIdx < systems.length) requestAnimationFrame(renderChunk);
+    else map.complete = true;
+  };
+  renderChunk();
+}
+
+/* ---------------- score-view playback follow-along ---------------------- */
+const scoreFollow = { lastSysIdx: -1, lastShaded: null, litShown: 0 };
+
+function updateScoreFollow(cb) {
+  if (!scoreMap || !scoreVisible()) return;
+  // notehead highlights for currently-sounding events
+  let lit = 0;
+  const sounding = state.playing && cb >= 0;
+  for (const rec of scoreMap.notes) {
+    const act = sounding &&
+      cb >= rec.ev.startBeat && cb < rec.ev.startBeat + rec.ev.durationBeats;
+    const shown = rec.el.style.display !== 'none';
+    if (act && !shown) rec.el.style.display = '';
+    else if (!act && shown) rec.el.style.display = 'none';
+    if (act) lit++;
+  }
+  scoreFollow.litShown = lit;
+  window.__scoreFollowLit = lit;
+
+  // measure cursor + auto-scroll
+  let sys = null, sysIdx = -1, meas = null;
+  if (sounding) {
+    outer:
+    for (let s = 0; s < scoreMap.systems.length; s++) {
+      const S = scoreMap.systems[s];
+      if (!S) continue;
+      for (const m of S.measures) {
+        if (cb >= m.b0 - 1e-6 && cb < m.b1 - 1e-6) { sys = S; sysIdx = s; meas = m; break outer; }
+      }
+    }
+  }
+  if (scoreFollow.lastShaded && scoreFollow.lastShaded !== sys) {
+    scoreFollow.lastShaded.shade.style.display = 'none';
+    scoreFollow.lastShaded.line.style.display = 'none';
+  }
+  if (sys && meas) {
+    sys.shade.setAttribute('x', meas.x);
+    sys.shade.setAttribute('width', meas.w);
+    sys.shade.style.display = '';
+    const frac = Math.max(0, Math.min(1, (cb - meas.b0) / (meas.b1 - meas.b0)));
+    sys.line.setAttribute('x', meas.nx + frac * (meas.x + meas.w - meas.nx - 6));
+    sys.line.style.display = '';
+    scoreFollow.lastShaded = sys;
+    // auto-scroll only when the active system nears the viewport edge
+    if (sysIdx !== scoreFollow.lastSysIdx) {
+      scoreFollow.lastSysIdx = sysIdx;
+      const cont = scoreView;
+      const r = sys.div.getBoundingClientRect();
+      const cr = cont.getBoundingClientRect();
+      if (r.top < cr.top + cr.height * 0.12 || r.bottom > cr.top + cr.height * 0.85) {
+        cont.scrollTo({
+          top: cont.scrollTop + (r.top - cr.top) - cr.height * 0.28,
+          behavior: 'smooth',
+        });
+      }
+    }
+  } else {
+    scoreFollow.lastShaded = null;
+    if (!sounding) scoreFollow.lastSysIdx = -1;
+  }
+}
+
+/* ----------------------- MusicXML / MXL upload -------------------------- */
+/**
+ * Hardened MusicXML parser. Handles score-partwise AND score-timewise
+ * (regrouped to per-part measure lists), one part with two staves or
+ * multiple parts, <backup>/<forward>, chords, rests, cue and grace notes
+ * (skipped), ties (merged), tuplets (durations quantized to nearest 16th,
+ * never 0), transposing instruments, pickup measures, first tempo and
+ * key/time signatures.
+ * Returns { events, meta }.
+ */
+function parseMusicXML(text) {
+  const doc = new DOMParser().parseFromString(text, 'application/xml');
+  if (doc.querySelector('parsererror')) throw new Error('not valid XML');
+
+  let partsData = [];
+  const pw = doc.querySelector('score-partwise');
+  const tw = doc.querySelector('score-timewise');
+  if (pw) {
+    for (const p of pw.querySelectorAll(':scope > part')) {
+      partsData.push({ measures: [...p.querySelectorAll(':scope > measure')] });
+    }
+  } else if (tw) {
+    // timewise: measures contain parts — regroup into partwise shape
+    const map = new Map();
+    for (const meas of tw.querySelectorAll(':scope > measure')) {
+      for (const p of meas.querySelectorAll(':scope > part')) {
+        const id = p.getAttribute('id') || 'P1';
+        if (!map.has(id)) map.set(id, { measures: [] });
+        map.get(id).measures.push(p);
+      }
+    }
+    partsData = [...map.values()];
+  } else {
+    throw new Error('unrecognized MusicXML root — expected score-partwise or score-timewise');
+  }
+  if (!partsData.length) throw new Error('no parts found');
+
+  const STEP = { C:0, D:2, E:4, F:5, G:7, A:9, B:11 };
+  const meta = {
+    bpm: null, fifths: null, timeNum: 4, timeDen: 4,
+    measureStarts: [], totalParts: partsData.length,
+    usedFirstTwo: partsData.length > 2,
+  };
+  const usable = partsData.slice(0, 2);
+  const singlePart = usable.length === 1;
+  const events = [];
+  const qDur = v => Math.max(0.25, Math.round(v * 4) / 4);  // nearest 16th, never 0
+  const qPos = v => Math.round(v * 4) / 4;
+  let timeSet = false;
+
+  usable.forEach((part, pi) => {
+    let divisions = 1, transpose = 0, cursor = 0;
+    const ties = new Map(); // "hand:midi" -> pending tie-start event
+    for (const measure of part.measures) {
+      if (pi === 0) meta.measureStarts.push(qPos(cursor));
+      let maxCursor = cursor;
+      let lastStart = cursor;
+      for (const el of measure.children) {
+        try {
+          const tag = el.tagName;
+          if (tag === 'attributes') {
+            const dv = el.querySelector(':scope > divisions');
+            if (dv) divisions = parseFloat(dv.textContent) || divisions;
+            const fi = el.querySelector(':scope > key > fifths');
+            if (fi && meta.fifths == null) meta.fifths = parseInt(fi.textContent, 10) || 0;
+            const tb = el.querySelector(':scope > time > beats');
+            const tt = el.querySelector(':scope > time > beat-type');
+            if (tb && tt && !timeSet) {
+              meta.timeNum = parseInt(tb.textContent, 10) || 4;
+              meta.timeDen = parseInt(tt.textContent, 10) || 4;
+              timeSet = true;
+            }
+            const tr = el.querySelector(':scope > transpose');
+            if (tr) {
+              const ch = parseFloat(tr.querySelector('chromatic')?.textContent) || 0;
+              const oc = parseInt(tr.querySelector('octave-change')?.textContent, 10) || 0;
+              transpose = Math.round(ch) + oc * 12;
+            }
+          } else if (tag === 'sound' || tag === 'direction') {
+            const snd = tag === 'sound' ? el : el.querySelector('sound');
+            if (meta.bpm == null && snd && snd.getAttribute('tempo')) {
+              meta.bpm = parseFloat(snd.getAttribute('tempo')) || null;
+            }
+            if (meta.bpm == null) {
+              const pm = el.querySelector('metronome per-minute');
+              if (pm) meta.bpm = parseFloat(pm.textContent) || null;
+            }
+          } else if (tag === 'backup') {
+            cursor -= (parseFloat(el.querySelector(':scope > duration')?.textContent) || 0) / divisions;
+          } else if (tag === 'forward') {
+            cursor += (parseFloat(el.querySelector(':scope > duration')?.textContent) || 0) / divisions;
+          } else if (tag === 'note') {
+            if (el.querySelector(':scope > grace')) continue;       // grace: no time, skip
+            const isCue = !!el.querySelector(':scope > cue');
+            const durB = (parseFloat(el.querySelector(':scope > duration')?.textContent) || 0) / divisions;
+            const isChord = !!el.querySelector(':scope > chord');
+            const start = isChord ? lastStart : cursor;
+            const pitchEl = el.querySelector(':scope > pitch');
+            const isRest = !!el.querySelector(':scope > rest');
+            if (pitchEl && !isRest && !isCue && durB > 0) {
+              const step = pitchEl.querySelector('step')?.textContent?.trim();
+              const oct = parseInt(pitchEl.querySelector('octave')?.textContent, 10);
+              const alter = parseFloat(pitchEl.querySelector('alter')?.textContent) || 0;
+              if (step in STEP && !isNaN(oct)) {
+                const midi = (oct + 1) * 12 + STEP[step] + Math.round(alter) + transpose;
+                let hand;
+                if (!singlePart) {
+                  hand = pi === 0 ? 'R' : 'L';
+                } else {
+                  const staff = parseInt(el.querySelector(':scope > staff')?.textContent, 10);
+                  hand = staff === 2 ? 'L' : (staff === 1 ? 'R' : (midi < 60 ? 'L' : 'R'));
+                }
+                // tie handling: merge stop into the pending start
+                const tieTypes = [
+                  ...[...el.querySelectorAll(':scope > tie')].map(t => t.getAttribute('type')),
+                  ...[...el.querySelectorAll(':scope > notations tied')].map(t => t.getAttribute('type')),
+                ];
+                const tkey = hand + ':' + midi;
+                const pending = ties.get(tkey);
+                if (pending && tieTypes.includes('stop') && Math.abs(pending._end - start) < 0.3) {
+                  pending._rawDur += durB;
+                  pending._end = start + durB;
+                  pending.durationBeats = qDur(pending._rawDur);
+                  if (!tieTypes.includes('start')) ties.delete(tkey);
+                } else {
+                  const ev = {
+                    startBeat: qPos(start), durationBeats: qDur(durB),
+                    midi, hand, _rawDur: durB, _end: start + durB,
+                  };
+                  events.push(ev);
+                  if (tieTypes.includes('start')) ties.set(tkey, ev);
+                  else ties.delete(tkey);
+                }
+              }
+            }
+            if (!isChord) { lastStart = cursor; cursor += durB; }
+          }
+        } catch (err) { /* skip unparseable element, keep going */ }
+        if (cursor > maxCursor) maxCursor = cursor;
+      }
+      cursor = maxCursor;   // resync after backups (handles pickup bars too)
+    }
+  });
+
+  if (events.length < 5) throw new Error('fewer than 5 playable notes found');
+  events.forEach(e => { delete e._rawDur; delete e._end; });
+  events.sort((a,b)=>a.startBeat-b.startBeat || a.midi-b.midi);
+  if (!meta.measureStarts.length) meta.measureStarts = [0];
+  if (meta.bpm) meta.bpm = Math.min(240, Math.max(30, Math.round(meta.bpm)));
+  return { events, meta };
+}
+
+/* --- .mxl (compressed MusicXML): lazy-load JSZip only when needed --- */
+function loadJSZip() {
+  if (window.JSZip) return Promise.resolve(window.JSZip);
+  if (loadJSZip._p) return loadJSZip._p;
+  loadJSZip._p = new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
+    s.onload = () => window.JSZip ? resolve(window.JSZip)
+      : reject(new Error('JSZip failed to initialise'));
+    s.onerror = () => {
+      loadJSZip._p = null;
+      reject(new Error('could not load JSZip from CDN — try an uncompressed .musicxml'));
+    };
+    document.head.appendChild(s);
+  });
+  return loadJSZip._p;
+}
+
+async function extractMxl(arrayBuffer) {
+  const JSZip = await loadJSZip();
+  const zip = await JSZip.loadAsync(arrayBuffer);
+  let rootPath = null;
+  const container = zip.file('META-INF/container.xml');
+  if (container) {
+    try {
+      const cx = new DOMParser().parseFromString(await container.async('text'), 'application/xml');
+      rootPath = cx.querySelector('rootfile')?.getAttribute('full-path') || null;
+    } catch (e) { /* fall through to scan */ }
+  }
+  if (!rootPath || !zip.file(rootPath)) {
+    rootPath = Object.keys(zip.files).find(n =>
+      !n.startsWith('META-INF') && !zip.files[n].dir && /\.(musicxml|xml)$/i.test(n));
+  }
+  if (!rootPath || !zip.file(rootPath)) throw new Error('no MusicXML found inside the .mxl');
+  return zip.file(rootPath).async('text');
+}
+
+function defaultMeasureStarts(totalBeats, barLen) {
+  const n = Math.max(1, Math.ceil((totalBeats - 1e-6) / barLen));
+  return Array.from({ length: n }, (_, i) => i * barLen);
+}
+
+function loadEvents(events, title, meta) {
+  pause();
+  state.events = events;
+  state.pieceTitle = title;
+  document.getElementById('scoreTitle').textContent = title;
+  state.keyFifths = meta && meta.fifths != null ? meta.fifths : 0;
+  state.timeSig = {
+    num: (meta && meta.timeNum) || 4,
+    den: (meta && meta.timeDen) || 4,
+  };
+  if (meta && meta.bpm) state.bpmBase = meta.bpm;
+  state.pins.clear();          // pins are keyed to note identity of THIS piece
+  state.editingFingerings = false;
+  state.editBaseline = null;
+  state.editHistory = [];
+  updatePinsUI();
+  updateEditUI();
+  recompute(0);
+  const barLen = Math.max(1, state.timeSig.num * 4 / state.timeSig.den);
+  state.measureStarts = (meta && meta.measureStarts && meta.measureStarts.length)
+    ? meta.measureStarts
+    : defaultMeasureStarts(state.totalBeats, barLen);
+  // no caps: the whole piece plays and renders
+  state.viewEndBeat = null;
+  rangeNote.style.display = 'none';
+  tempoVal.textContent = Math.round(state.bpmBase * state.tempoPct / 100) + ' bpm';
+  state.curBeat = -2;
+  prevActive.clear();
+  hitFx.length = 0;
+  resetSpanVis();
+  if (scoreVisible()) renderScore();
+}
+
+/* ------------------------------ UI wiring ------------------------------- */
+const playBtn = document.getElementById('playBtn');
+const restartBtn = document.getElementById('restartBtn');
+const posInd = document.getElementById('posInd');
+const tempoSlider = document.getElementById('tempoSlider');
+const tempoVal = document.getElementById('tempoVal');
+const instrumentSelect = document.getElementById('instrumentSelect');
+const instrumentStatus = document.getElementById('instrumentStatus');
+const toastEl = document.getElementById('toast');
+const rangeNote = document.getElementById('rangeNote');
+
+function toast(msg, isError) {
+  toastEl.textContent = msg;
+  toastEl.className = 'show' + (isError ? ' error' : '');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => { toastEl.className = ''; }, 3600);
+}
+
+playBtn.addEventListener('click', () => { state.playing ? pause() : play(); });
+restartBtn.addEventListener('click', restart);
+
+tempoSlider.addEventListener('input', () => {
+  const pct = parseInt(tempoSlider.value, 10);
+  // rebase transport so playback continues smoothly at new tempo
+  if (state.playing && acx) { const b = getBeat(); state.tempoPct = pct; rebase(b); }
+  else state.tempoPct = pct;
+  tempoVal.textContent = Math.round(state.bpmBase * pct / 100) + ' bpm';
+});
+
+instrumentSelect.addEventListener('change', () => {
+  state.instrument = instrumentSelect.value;
+  instrumentStatus.textContent = '';
+  if (state.playing) pause();
+  const instrument = PLAYBACK_INSTRUMENTS[state.instrument];
+  track('playback_sound_changed', instrument ? instrument.name : state.instrument);
+  toast((instrument ? instrument.name : 'Playback sound') + ' selected');
+});
+
+function wireToggle(id, key) {
+  const input = document.getElementById(id);
+  const label = document.getElementById(id + 'L');
+  input.addEventListener('change', () => {
+    state[key] = input.checked;
+    label.classList.toggle('on', input.checked);
+    if (key.startsWith('scoreShow')) {
+      state.scoreDirty = true;
+      if (scoreVisible()) renderScore();
+    }
+    if (key === 'scoreShowAlternatives') {
+      track('fingering_alternatives_toggled', input.checked ? 'shown' : 'hidden');
+    }
+  });
+}
+wireToggle('tgNames', 'showNames');
+wireToggle('tgFingers', 'showFingers');
+wireToggle('tgSpans', 'showSpans');
+wireToggle('tgScoreNames', 'scoreShowNames');
+wireToggle('tgScoreFingers', 'scoreShowFingers');
+wireToggle('tgScoreAlternatives', 'scoreShowAlternatives');
+
+// tabs
+const tabWaterfall = document.getElementById('tabWaterfall');
+const tabScore = document.getElementById('tabScore');
+const waterfallView = document.getElementById('waterfallView');
+const scoreView = document.getElementById('scoreView');
+const waterfallControls = document.getElementById('waterfallControls');
+const waterfallOptions = document.getElementById('waterfallOptions');
+const scoreOptions = document.getElementById('scoreOptions');
+const scoreVisible = () => scoreView.style.display !== 'none';
+
+function showTab(which) {
+  const wf = which === 'waterfall';
+  tabWaterfall.classList.toggle('active', wf);
+  tabScore.classList.toggle('active', !wf);
+  tabWaterfall.setAttribute('aria-pressed', String(wf));
+  tabScore.setAttribute('aria-pressed', String(!wf));
+  waterfallView.style.display = wf ? 'block' : 'none';
+  scoreView.style.display = wf ? 'none' : 'block';
+  waterfallOptions.hidden = !wf;
+  scoreOptions.hidden = wf;
+  // transport controls stay available in BOTH views (shared clock/audio);
+  // switching views during playback keeps the position.
+  if (wf) resize();
+  else if (state.scoreDirty) renderScore();
+}
+tabWaterfall.addEventListener('click', () => showTab('waterfall'));
+tabScore.addEventListener('click', () => showTab('score'));
+const labelSize = document.getElementById('labelSize');
+labelSize.addEventListener('input', () => {
+  state.labelSize = parseInt(labelSize.value, 10);
+  document.getElementById('labelSizeVal').textContent = state.labelSize + 'px';
+  clearTimeout(labelSize._t);
+  labelSize._t = setTimeout(renderScore, 120);
+});
+
+/* ---- editable fingerings: popover + pins ---- */
+const fingerPopover = document.getElementById('fingerPopover');
+let popoverEventId = null;
+
+function closeFingerPopover() {
+  fingerPopover.classList.remove('show');
+  popoverEventId = null;
+}
+
+function updatePinsUI() {
+  const b = document.getElementById('clearPinsBtn');
+  if (!b) return;
+  b.style.display = state.pins.size ? 'inline-block' : 'none';
+  b.textContent = 'Clear edits (' + state.pins.size + ')';
+}
+
+const editFingeringsBtn = document.getElementById('editFingeringsBtn');
+const editActions = document.getElementById('editActions');
+const editModeNote = document.getElementById('editModeNote');
+const undoEditBtn = document.getElementById('undoEditBtn');
+
+function clonePins(pins) { return new Map(pins || []); }
+function updateEditUI() {
+  const active = state.editingFingerings;
+  editFingeringsBtn.hidden = active;
+  editFingeringsBtn.setAttribute('aria-pressed', String(active));
+  editActions.hidden = !active;
+  editModeNote.hidden = !active;
+  undoEditBtn.disabled = !state.editHistory.length;
+  scoreView.classList.toggle('editing', active);
+}
+function beginFingeringEdit() {
+  closeFingerPopover();
+  state.editingFingerings = true;
+  state.editBaseline = clonePins(state.pins);
+  state.editHistory = [];
+  if (!state.scoreShowFingers) {
+    state.scoreShowFingers = true;
+    document.getElementById('tgScoreFingers').checked = true;
+    document.getElementById('tgScoreFingersL').classList.add('on');
+  }
+  updateEditUI();
+  renderScore();
+  track('fingering_edit_started');
+}
+function finishFingeringEdit() {
+  state.editingFingerings = false;
+  state.editBaseline = null;
+  state.editHistory = [];
+  updateEditUI();
+  renderScore();
+  track('fingering_edit_done', String(state.pins.size));
+  toast(state.pins.size ? 'Fingering edits saved' : 'No fingering changes');
+}
+function restorePins(pins, message, eventName) {
+  state.pins = clonePins(pins);
+  recompute(state.variant);
+  updatePinsUI();
+  updateEditUI();
+  renderScore();
+  if (message) toast(message);
+  if (eventName) track(eventName);
+}
+function cycleFingering(eventId) {
+  const ev = state.events.find(e => e.id === eventId);
+  if (!ev) return;
+  const ranked = rankFingerOptions(eventId).map(r => r.f);
+  const at = ranked.indexOf(ev.finger);
+  const next = ranked[(at + 1 + ranked.length) % ranked.length];
+  chooseFingering(eventId, next, 'edit-cycle');
+}
+
+function chooseFingering(eventId, finger, source) {
+  const ev = state.events.find(e => e.id === eventId);
+  if (!ev || finger < 1 || finger > 5) return;
+  if (ev.finger === finger && state.pins.get(eventId) === finger) return;
+  if (state.editingFingerings) state.editHistory.push(clonePins(state.pins));
+  state.pins.set(eventId, finger);
+  track('fingering_pinned', midiName(ev.midi) + ':' + finger + ':' + (source || 'menu'));
+  recompute(state.variant);        // constrained re-solve around the pin
+  updatePinsUI();
+  updateEditUI();
+  closeFingerPopover();
+  renderScore();
+  toast('Finger ' + finger + ' selected — nearby notes re-optimized');
+}
+
+function openFingerPopover(eventId, cx2, cy2) {
+  const ev = state.events.find(e => e.id === eventId);
+  if (!ev) return;
+  popoverEventId = eventId;
+  const ranks = rankFingerOptions(eventId);      // best-first by DP cost
+  const rankPos = {};
+  ranks.forEach((r, i) => { rankPos[r.f] = i; });
+  fingerPopover.querySelector('.fp-title').textContent =
+    midiName(ev.midi) + ' · ' + (ev.hand === 'R' ? 'right' : 'left') +
+    ' hand · pick a finger';
+  const row = fingerPopover.querySelector('.fp-row');
+  row.innerHTML = '';
+  for (let f = 1; f <= 5; f++) {
+    const b = document.createElement('button');
+    b.textContent = f;
+    if (f === ev.finger) b.classList.add('current');
+    const pos = rankPos[f] != null ? rankPos[f] : 4;
+    b.title = pos <= 1 ? 'Suggested (rank ' + (pos + 1) + ' of 5)' : 'Rank ' + (pos + 1) + ' of 5';
+    if (pos <= 1) {
+      const s = document.createElement('span');
+      s.className = 'sug';
+      s.textContent = '●';
+      b.appendChild(s);
+    }
+    b.addEventListener('click', () => {
+      chooseFingering(eventId, f, 'menu');
+    });
+    row.appendChild(b);
+  }
+  // position near the click, clamped to the viewport
+  const pw = 210, ph = 118;
+  fingerPopover.style.left = Math.min(window.innerWidth - pw, Math.max(6, cx2 - 90)) + 'px';
+  fingerPopover.style.top = Math.min(window.innerHeight - ph, cy2 + 10) + 'px';
+  fingerPopover.classList.add('show');
+}
+
+document.getElementById('scoreOut').addEventListener('click', e => {
+  const t = e.target.closest ? e.target.closest('[data-event-id]') : null;
+  if (t) {
+    e.stopPropagation();
+    const eventId = parseInt(t.dataset.eventId, 10);
+    const altFinger = parseInt(t.dataset.finger, 10);
+    if ((t.classList.contains('kg-alt-finger') || t.classList.contains('kg-alt-hit')) &&
+        altFinger >= 1 && altFinger <= 5) {
+      chooseFingering(eventId, altFinger, 'inline-alternative');
+    } else if (state.editingFingerings) {
+      cycleFingering(eventId);
+    } else {
+      openFingerPopover(eventId, e.clientX, e.clientY);
+    }
+  }
+});
+document.getElementById('scoreOut').addEventListener('keydown', e => {
+  const t = e.target.closest ? e.target.closest('[data-event-id]') : null;
+  if (t && (e.key === 'Enter' || e.key === ' ')) {
+    e.preventDefault();
+    const eventId = parseInt(t.dataset.eventId, 10);
+    const altFinger = parseInt(t.dataset.finger, 10);
+    if (t.classList.contains('kg-alt-finger') && altFinger >= 1 && altFinger <= 5) {
+      chooseFingering(eventId, altFinger, 'inline-alternative');
+    } else if (state.editingFingerings) {
+      cycleFingering(eventId);
+    } else {
+      const r = t.getBoundingClientRect();
+      openFingerPopover(eventId, r.left + r.width / 2, r.bottom);
+    }
+  }
+});
+document.addEventListener('click', e => {
+  if (fingerPopover.classList.contains('show') && !fingerPopover.contains(e.target)) {
+    closeFingerPopover();
+  }
+});
+document.getElementById('clearPinsBtn').addEventListener('click', e => {
+  e.stopPropagation();
+  if (state.editingFingerings && state.pins.size) state.editHistory.push(clonePins(state.pins));
+  state.pins.clear();
+  recompute(state.variant);
+  updatePinsUI();
+  updateEditUI();
+  renderScore();
+  toast('All fingering edits cleared');
+  track('fingering_edits_cleared');
+});
+editFingeringsBtn.addEventListener('click', beginFingeringEdit);
+document.getElementById('doneEditBtn').addEventListener('click', finishFingeringEdit);
+document.getElementById('undoEditBtn').addEventListener('click', () => {
+  if (!state.editHistory.length) return;
+  const previous = state.editHistory.pop();
+  restorePins(previous, 'Last fingering change undone', 'fingering_edit_undone');
+});
+document.getElementById('resetEditsBtn').addEventListener('click', () => {
+  if (!state.editBaseline) return;
+  if (state.pins.size || state.editHistory.length) state.editHistory.push(clonePins(state.pins));
+  restorePins(state.editBaseline, 'Editing session reset', 'fingering_edit_reset');
+});
+updateEditUI();
+
+// ---- score upload: file picker + full-page drag-and-drop ----
+// Routing is by content (magic bytes) first, extension second:
+//   PK\x03\x04  -> .mxl (zipped MusicXML)
+//   %PDF-       -> PDF modal (OMR is deliberately out of prototype scope)
+//   .xml/.musicxml -> plain MusicXML
+const fileInput = document.getElementById('fileInput');
+const pdfModal = document.getElementById('pdfModal');
+const pdfStatus = document.getElementById('pdfStatus');
+const pdfConvertBtn = document.getElementById('pdfConvertBtn');
+const pdfReviewBtn = document.getElementById('pdfReviewBtn');
+let pendingPdf = null;
+let pendingOmr = null;
+
+function setPdfStatus(message, kind) {
+  pdfStatus.textContent = message;
+  pdfStatus.className = 'modal-status' + (kind ? ' ' + kind : '');
+}
+
+async function showPdfModal(file) {
+  pendingPdf = file || pendingPdf;
+  pendingOmr = null;
+  pdfConvertBtn.style.display = '';
+  pdfConvertBtn.disabled = false;
+  pdfReviewBtn.style.display = 'none';
+  setPdfStatus('Checking whether the local OMR service is available…');
+  pdfModal.classList.add('show');
+  if (!/^https?:$/.test(location.protocol)) {
+    pdfConvertBtn.disabled = true;
+    setPdfStatus('PDF conversion service is not available when the app is opened as a local file. MXL/MusicXML upload remains fully available.', 'error');
+    return;
+  }
+  try {
+    const response = await fetch('/api/omr/health', { headers: { Accept: 'application/json' } });
+    const health = response.ok ? await response.json() : null;
+    if (health && health.ready) {
+      setPdfStatus('OMR service ready. Conversion can take several minutes; the result will still require visual review.', 'good');
+    } else {
+      pdfConvertBtn.disabled = true;
+      setPdfStatus('PDF conversion service is not configured on this host. MXL/MusicXML upload remains fully available.', 'error');
+    }
+  } catch (_) {
+    pdfConvertBtn.disabled = true;
+    setPdfStatus('PDF conversion service is not configured on this static host. MXL/MusicXML upload remains fully available.', 'error');
+  }
+}
+function hidePdfModal() { pdfModal.classList.remove('show'); }
+document.getElementById('pdfModalOk').addEventListener('click', hidePdfModal);
+pdfModal.addEventListener('click', e => { if (e.target === pdfModal) hidePdfModal(); });
+window.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { hidePdfModal(); closeFingerPopover(); closeEvidence(); }
+});
+
+pdfConvertBtn.addEventListener('click', async () => {
+  if (!pendingPdf) return;
+  pdfConvertBtn.disabled = true;
+  track('pdf_conversion_started');
+  setPdfStatus('Converting PDF to MusicXML… Keep this window open.');
+  try {
+    const body = new FormData();
+    body.append('score', pendingPdf, pendingPdf.name);
+    const response = await fetch('/api/omr', { method: 'POST', body });
+    if (!response.ok) {
+      let reason = 'Conversion failed (' + response.status + ').';
+      try { const data = await response.json(); if (data && data.error) reason = data.error; } catch (_) {}
+      throw new Error(reason);
+    }
+    const mxl = await response.arrayBuffer();
+    const text = await extractMxl(mxl);
+    const parsed = parseMusicXML(text);
+    pendingOmr = { parsed, name: pendingPdf.name.replace(/\.pdf$/i, '') };
+    pdfConvertBtn.style.display = 'none';
+    pdfReviewBtn.style.display = '';
+    setPdfStatus('Recognition returned ' + parsed.events.length + ' notes. Visually compare the score with the PDF; correct material errors in notation software before practice.', 'good');
+    track('pdf_conversion_succeeded', parsed.events.length + ' notes');
+  } catch (err) {
+    pdfConvertBtn.disabled = false;
+    setPdfStatus(err.message + ' The current score has been preserved.', 'error');
+    track('pdf_conversion_failed', err.message);
+  }
+});
+
+pdfReviewBtn.addEventListener('click', () => {
+  if (!pendingOmr) return;
+  loadEvents(pendingOmr.parsed.events, pendingOmr.name, pendingOmr.parsed.meta);
+  state.sourceType = 'PDF via OMR (review required)';
+  state.omrReview = true;
+  document.getElementById('omrNotice').style.display = '';
+  showTab('score');
+  hidePdfModal();
+  track('score_rendered', 'pdf-omr');
+  toast('PDF draft opened — review the recognized notation before practicing');
+});
+
+async function handleScoreFile(f) {
+  if (!f) return;
+  const ext = (f.name.match(/\.([a-z0-9]+)$/i) || [,''])[1].toLowerCase();
+  try {
+    const buf = await f.arrayBuffer();
+    const head = new Uint8Array(buf.slice(0, 5));
+    const isZip = head[0] === 0x50 && head[1] === 0x4B && head[2] === 0x03 && head[3] === 0x04;
+    const isPdf = head[0] === 0x25 && head[1] === 0x50 && head[2] === 0x44 &&
+                  head[3] === 0x46 && head[4] === 0x2D;   // %PDF-
+
+    if (isPdf) { showPdfModal(f); return; }                 // real OMR path when companion service is configured
+    if (ext === 'pdf' && !isPdf) {
+      toast("This doesn't look like a valid score file.", true);
+      return;
+    }
+    if (!isZip && !['xml', 'musicxml', 'mxl'].includes(ext)) {
+      toast('Unsupported file type — use MusicXML, MXL, or PDF', true);
+      return;
+    }
+
+    const text = isZip ? await extractMxl(buf) : new TextDecoder().decode(buf);
+    const { events, meta } = parseMusicXML(text);
+    loadEvents(events, f.name.replace(/\.(musicxml|xml|mxl)$/i, ''), meta);
+    state.sourceType = isZip ? 'MXL upload' : 'MusicXML upload';
+    state.omrReview = false;
+    document.getElementById('omrNotice').style.display = 'none';
+    track('score_uploaded', state.sourceType);
+    let m = 'Loaded "' + f.name + '" — ' + events.length + ' notes';
+    if (meta.usedFirstTwo) m += ' · using first 2 of ' + meta.totalParts + ' parts';
+    if (meta.bpm) m += ' · ' + meta.bpm + ' bpm';
+    toast(m);
+  } catch (err) {
+    toast('Could not read that file (' + err.message + ') — keeping the current piece.', true);
+  }
+}
+
+fileInput.addEventListener('change', () => {
+  const f = fileInput.files && fileInput.files[0];
+  fileInput.value = '';
+  handleScoreFile(f);
+});
+
+const evidencePanel = document.getElementById('evidencePanel');
+function openEvidence() {
+  track('evidence_opened');
+  updateEvidence();
+  evidencePanel.hidden = false;
+  evidencePanel.classList.add('open');
+  evidencePanel.setAttribute('aria-hidden', 'false');
+  document.getElementById('evidenceClose').focus();
+}
+function closeEvidence() {
+  evidencePanel.classList.remove('open');
+  evidencePanel.setAttribute('aria-hidden', 'true');
+  evidencePanel.hidden = true;
+}
+document.getElementById('evidenceBtn').addEventListener('click', openEvidence);
+document.getElementById('evidenceClose').addEventListener('click', closeEvidence);
+
+// full-page drag-and-drop
+const dropOverlay = document.getElementById('dropOverlay');
+let dragDepth = 0;
+const dragHasFiles = e => e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
+window.addEventListener('dragenter', e => {
+  if (!dragHasFiles(e)) return;
+  e.preventDefault();
+  dragDepth++;
+  dropOverlay.classList.add('show');
+});
+window.addEventListener('dragover', e => {
+  if (!dragHasFiles(e)) return;
+  e.preventDefault();
+});
+window.addEventListener('dragleave', e => {
+  if (!dragHasFiles(e)) return;
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (dragDepth === 0) dropOverlay.classList.remove('show');
+});
+window.addEventListener('drop', e => {
+  e.preventDefault();
+  dragDepth = 0;
+  dropOverlay.classList.remove('show');
+  const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if (f) handleScoreFile(f);
+});
+
+// boot
+runFingeringSelfTests();   // console-assert engine sanity checks (no UI)
+updateVariantLabel();
+document.title = PRODUCT_NAME + ' — the finger-aware waterfall';
+document.getElementById('productName').textContent = PRODUCT_NAME;
+document.getElementById('productTag').textContent = PRODUCT_TAGLINE;
+document.getElementById('footerBrand').textContent = PRODUCT_NAME + ' · finger-aware waterfall demo';
+track('demo_viewed');
+resize();
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "name": "keyglide",
+  "version": "1.0.0",
+  "private": true,
+  "description": "An editable score-to-practice prototype for piano learners.",
+  "scripts": {
+    "serve": "node server/keyglide-omr-server.js",
+    "serve:static": "python3 -m http.server 8899",
+    "test": "npm --prefix tests test && node tests/omr-server.contract.js"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "express": "^5.1.0",
+    "multer": "^2.0.2"
+  }
+}

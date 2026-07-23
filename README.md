@@ -1,0 +1,124 @@
+# KeyGlide
+
+**Your sheet music, taught note by note.**
+
+KeyGlide is a piano-learning prototype that turns MusicXML or MXL sheet music
+into an editable fingering draft, synchronized notation, and a finger-aware
+waterfall. It is designed around a simple product belief: a learner should be
+able to see the system's recommendation, substitute a fingering that better
+fits their hand, and recover safely from a poor edit.
+
+> Portfolio release candidate. The fingering engine is an ergonomic draft
+> generator, not expert ground truth or medical guidance.
+
+## The problem
+
+Sheet music tells learners what notes to play but often leaves the physical
+question unanswered: which fingers and hand positions should they use?
+Notation apps, falling-note tools, and static finger annotations each solve
+part of the experience. They rarely combine editable fingering suggestions,
+note names, hand-span guidance, and synchronized playback for a learner's own
+score.
+
+## What the prototype does
+
+- Imports `.musicxml`, `.xml`, and compressed `.mxl` piano scores.
+- Generates three globally optimized fingering paths per hand.
+- Shows the primary fingering plus subdued one-click alternatives.
+- Lets learners directly cycle ranked substitutions with Undo, Reset, and Done.
+- Keeps note names and fingerings independently visible in Score mode.
+- Shows note names, fingerings, hand spans, and upcoming shifts in Waterfall.
+- Synchronizes transport position across Score and Waterfall.
+- Offers sampled Grand Piano, Rhodes, and generic Stage Grand sounds with an
+  offline synth fallback.
+- Exposes an Evidence Lens describing what is real, inferred, and unknown.
+
+## Try it
+
+The root `index.html` is intentionally static-host compatible.
+
+```bash
+npm run serve:static
+```
+
+Open `http://127.0.0.1:8899`. Start with the built-in public-domain Beethoven
+arrangement, or upload `fixtures/keyglide-demo.musicxml`.
+
+For the optional PDF adapter:
+
+```bash
+npm install
+npm run serve
+```
+
+Open the same URL. MusicXML/MXL works immediately. PDF conversion remains
+disabled until an Audiveris-compatible executable is configured; see
+`.env.example`. The public static demo does not claim PDF recognition.
+
+## Product decisions
+
+| Decision | Chosen path | Why |
+|---|---|---|
+| Recommendation language | Editable draft, not “correct fingering” | Multiple expert-valid solutions can exist |
+| Local substitutions | Subdued alternatives plus a full 1–5 picker | Learners usually need to fix one awkward transition, not replace an entire score |
+| Score controls | Separate Note names, Fingerings, and Alternatives | Prevents mode-specific controls from becoming no-ops and lets annotations coexist |
+| PDF | Review-required server adapter | Recognition errors should not silently become practice guidance |
+| Sounds | Grand, Rhodes, generic Stage Grand, synth fallback | Better playback without implying a licensed proprietary instrument |
+
+Full rationale and rejected alternatives: [docs/decisions.md](docs/decisions.md).
+
+## Evidence
+
+The automated suite covers independent annotations, inline substitutions,
+direct edit recovery, MusicXML/MXL parsing, sampled playback, full-score
+rendering, responsive behavior, and the optional OMR service contract.
+
+```bash
+npm install
+npm --prefix tests install
+npm test
+```
+
+The release suite uses only original or generated fixtures. It creates a
+74-bar synthetic stress score at runtime to test full rendering, label
+collisions, playback completion, follow highlighting, and auto-scroll.
+
+See [docs/qa.md](docs/qa.md) for verified scope and honest boundaries.
+
+## Architecture
+
+```text
+MusicXML / MXL
+      │
+      ▼
+score parser ──► fingering optimizer ──► editable constraints
+      │                    │                       │
+      └──────────► Score view ◄──── shared transport ───► Waterfall
+
+PDF ──► optional local OMR adapter ──► review-required MusicXML
+```
+
+The prototype is a single static application for the core experience, plus an
+optional Express adapter for PDF-to-MusicXML conversion.
+
+## What I would validate next
+
+- Whether beginner and intermediate learners keep, edit, or abandon suggested
+  fingerings by passage type.
+- Whether hand-size and ability inputs improve recommendations without adding
+  onboarding burden.
+- Whether teachers want to export pinned fingerings back into MusicXML.
+- Which focused-practice loop—bars, phrases, or error-driven repetition—creates
+  the most learning value.
+
+## Documentation
+
+- [Product requirements](docs/prd.md)
+- [Product decisions and trade-offs](docs/decisions.md)
+- [Verification report](docs/qa.md)
+- [75-second demo script](docs/demo-script.md)
+- [Third-party acknowledgements](ACKNOWLEDGEMENTS.md)
+
+Built by [Maximiliano Olivares](https://www.linkedin.com/in/maximilianoolivares/),
+a Staff AI Product Manager focused on explainable AI, workflow orchestration,
+and measurable user outcomes.
