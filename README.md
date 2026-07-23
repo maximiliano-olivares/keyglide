@@ -11,6 +11,8 @@ fits their hand, and recover safely from a poor edit.
 > Portfolio release candidate. The fingering engine is an ergonomic draft
 > generator, not expert ground truth or medical guidance.
 
+![KeyGlide finger-aware waterfall with note names, fingerings, and hand spans](media/screenshots/keyglide-waterfall.jpg)
+
 ## The problem
 
 Sheet music tells learners what notes to play but often leaves the physical
@@ -32,6 +34,30 @@ score.
 - Offers sampled Grand Piano, Rhodes, and generic Stage Grand sounds with an
   offline synth fallback.
 - Exposes an Evidence Lens describing what is real, inferred, and unknown.
+
+## Product walkthrough
+
+### Explainable score
+
+Note names, primary fingerings, and subdued alternatives remain independently
+visible on the learner's score.
+
+![KeyGlide score view showing note names, primary fingerings, and alternatives](media/screenshots/keyglide-score.jpg)
+
+### Reversible fingering edits
+
+Edit mode lets a learner cycle ranked substitutions directly on the score,
+then Undo, Reset, or finish the session with Done.
+
+![KeyGlide fingering edit mode with Reset, Undo, and Done controls](media/screenshots/keyglide-edit-fingerings.jpg)
+
+### Evidence Lens
+
+The product states its decision contract, validation metric, guardrails, and
+session-local evidence instead of presenting the recommendation as ground
+truth.
+
+![KeyGlide Evidence Lens describing the fingering decision contract and validation plan](media/screenshots/keyglide-evidence-lens.jpg)
 
 ## Try it
 
