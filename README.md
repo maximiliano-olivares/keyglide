@@ -2,13 +2,17 @@
 
 **Your sheet music, taught note by note.**
 
+[Launch the live demo](https://maximiliano-olivares.github.io/keyglide/) ·
+[Read the product decisions](docs/decisions.md) ·
+[Review the validation evidence](docs/qa.md)
+
 KeyGlide is a piano-learning prototype that turns MusicXML or MXL sheet music
 into an editable fingering draft, synchronized notation, and a finger-aware
 waterfall. It is designed around a simple product belief: a learner should be
 able to see the system's recommendation, substitute a fingering that better
 fits their hand, and recover safely from a poor edit.
 
-> Portfolio release candidate. The fingering engine is an ergonomic draft
+> Portfolio prototype. The fingering engine is an ergonomic draft
 > generator, not expert ground truth or medical guidance.
 
 ![KeyGlide finger-aware waterfall with note names, fingerings, and hand spans](media/screenshots/keyglide-waterfall.jpg)
@@ -61,7 +65,11 @@ truth.
 
 ## Try it
 
-The root `index.html` is intentionally static-host compatible.
+Use the [public GitHub Pages demo](https://maximiliano-olivares.github.io/keyglide/)
+with the built-in public-domain Beethoven arrangement, or upload your own
+MusicXML/MXL score.
+
+To run the same static experience locally:
 
 ```bash
 npm run serve:static
