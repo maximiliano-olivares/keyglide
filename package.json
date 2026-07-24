@@ -6,6 +6,9 @@
   "scripts": {
     "serve": "node server/keyglide-omr-server.js",
     "serve:static": "python3 -m http.server 8899",
+    "demo:record": "node scripts/record-demo.js",
+    "demo:captions": "node scripts/render-caption-overlays.js",
+    "demo:render": "node scripts/render-demo.js",
     "test": "npm --prefix tests test && node tests/omr-server.contract.js"
   },
   "license": "UNLICENSED",

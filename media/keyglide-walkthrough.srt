@@ -1,0 +1,57 @@
+1
+00:00:00,000 --> 00:00:05,616
+Piano scores tell learners what to play,
+but often not how to move their hands.
+
+2
+00:00:05,616 --> 00:00:11,981
+KeyGlide turns MusicXML into an editable practice draft:
+synchronized notation, note names, fingerings, and a finger-aware waterfall.
+
+3
+00:00:11,981 --> 00:00:15,725
+In Score view, note names and fingerings
+stay independently visible.
+
+4
+00:00:15,725 --> 00:00:19,469
+The quieter digits are alternate global paths,
+not random guesses.
+
+5
+00:00:19,469 --> 00:00:23,588
+Click one to pin it, and KeyGlide
+re-optimizes the surrounding phrase.
+
+6
+00:00:23,588 --> 00:00:33,323
+Edit fingerings lets a learner cycle suggestions directly on the score,
+then undo a poor choice, reset the draft, or finish with Done.
+
+7
+00:00:33,323 --> 00:00:40,812
+Playback connects the notation to Grand Piano or Rhodes,
+while the waterfall shows hand position, finger labels, and upcoming shifts.
+
+8
+00:00:40,812 --> 00:00:47,177
+The Evidence Lens makes the boundary explicit:
+this is an ergonomic recommendation, not the one correct fingering.
+
+9
+00:00:47,177 --> 00:00:50,172
+MusicXML and MXL work in the public demo.
+
+10
+00:00:50,172 --> 00:00:56,537
+PDF recognition is a separate, review-first adapter,
+so an uncertain score cannot silently teach the wrong notes.
+
+11
+00:00:56,537 --> 00:01:03,277
+KeyGlide is my exploration of explainable AI that helps a learner
+practice without taking control away from them.
+
+12
+00:01:03,277 --> 00:01:06,273
+Try the live demo from the GitHub repository.
