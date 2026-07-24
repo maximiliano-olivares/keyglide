@@ -3,6 +3,7 @@
 **Your sheet music, taught note by note.**
 
 [Launch the live demo](https://maximiliano-olivares.github.io/keyglide/) ·
+[Watch the 73-second walkthrough](media/keyglide-walkthrough.mp4) ·
 [Read the product decisions](docs/decisions.md) ·
 [Review the validation evidence](docs/qa.md)
 
@@ -16,6 +17,9 @@ fits their hand, and recover safely from a poor edit.
 > generator, not expert ground truth or medical guidance.
 
 ![KeyGlide finger-aware waterfall with note names, fingerings, and hand spans](media/screenshots/keyglide-waterfall.jpg)
+
+The walkthrough includes burned-in captions and is narrated with my verified
+ElevenLabs voice clone. [Download the caption file](media/keyglide-walkthrough.srt).
 
 ## The problem
 
@@ -151,6 +155,7 @@ optional Express adapter for PDF-to-MusicXML conversion.
 - [Product decisions and trade-offs](docs/decisions.md)
 - [Verification report](docs/qa.md)
 - [75-second demo script](docs/demo-script.md)
+- [Repeatable demo-production guide](docs/demo-production.md)
 - [Third-party acknowledgements](ACKNOWLEDGEMENTS.md)
 
 Built by [Maximiliano Olivares](https://www.linkedin.com/in/maximilianoolivares/),
